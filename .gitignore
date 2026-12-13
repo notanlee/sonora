@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+src-tauri/target/
+*.tsbuildinfo
+
+# Local screen recordings & scratch docs
+*.mp4
+2026-12-13_23-47-00.mp4
+2026-12-14_00-01-13.mp4
+graphify-out/
+master_agent_prompt_*.md
+
+# Environment, local databases & logs
+.env*
+*.db*
+*.sqlite*
+*.log
+
+# OS metadata
+.DS_Store
+Thumbs.db
