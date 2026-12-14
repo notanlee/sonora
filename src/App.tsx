@@ -91,6 +91,24 @@ function MainShell() {
   // Listen to Tauri events (auth, SMTC media keys, tray commands, global hotkeys)
   useEffect(() => {
     const unlisteners: Array<Promise<() => void>> = [];
+    const lastTransportTrigger = new Map<string, number>();
+
+    const shouldProcessTransportAction = (rawAction: string): boolean => {
+      const canonical =
+        rawAction === "play" ||
+        rawAction === "pause" ||
+        rawAction === "toggle" ||
+        rawAction === "play_pause"
+          ? "toggle"
+          : rawAction;
+      const now = Date.now();
+      const prevAt = lastTransportTrigger.get(canonical) ?? 0;
+      if (now - prevAt < 80) {
+        return false;
+      }
+      lastTransportTrigger.set(canonical, now);
+      return true;
+    };
 
     unlisteners.push(
       listen("auth://signed-in", () => {
@@ -101,7 +119,18 @@ function MainShell() {
     unlisteners.push(
       listen<{ action: string; positionSecs?: number }>("smtc://command", (e) => {
         const pb = usePlaybackStore.getState();
-        switch (e.payload.action) {
+        const action = e.payload.action;
+        if (
+          (action === "play" ||
+            action === "pause" ||
+            action === "toggle" ||
+            action === "next" ||
+            action === "previous") &&
+          !shouldProcessTransportAction(action)
+        ) {
+          return;
+        }
+        switch (action) {
           case "play":
           case "pause":
           case "toggle":
@@ -151,7 +180,14 @@ function MainShell() {
     unlisteners.push(
       listen<string>("hotkey://triggered", (e) => {
         const pb = usePlaybackStore.getState();
-        switch (e.payload) {
+        const action = e.payload;
+        if (
+          (action === "play_pause" || action === "next" || action === "previous") &&
+          !shouldProcessTransportAction(action)
+        ) {
+          return;
+        }
+        switch (action) {
           case "play_pause":
             pb.togglePlayPause();
             break;
@@ -188,6 +224,42 @@ function MainShell() {
     };
   }, []);
 
+  // Subscribe to MusicKit playback events for native advance reconciliation & error recovery
+  useEffect(() => {
+    return musicKit.subscribePlaybackEvents({
+      onNowPlayingItemDidChange: (item) => {
+        const pb = usePlaybackStore.getState();
+        if (!pb.currentTrack || pb.isTransitioning) return;
+        const playParams = (
+          item?.attributes as { playParams?: { id?: string; catalogId?: string } } | undefined
+        )?.playParams;
+        const itemId = playParams?.catalogId || playParams?.id || item?.id;
+        if (itemId) {
+          pb.reconcileNativeAdvance(String(itemId), item);
+        }
+      },
+      onPlaybackStateDidChange: (playing) => {
+        const pb = usePlaybackStore.getState();
+        if (!pb.currentTrack || pb.isTransitioning) return;
+        if (pb.observedFreshPositionForReqId !== pb.activePlayReqId && !playing) {
+          return;
+        }
+        if (pb.isPlaying !== playing) {
+          usePlaybackStore.setState({ isPlaying: playing });
+          pb.syncExternalWindows(false);
+        }
+      },
+      onMediaPlaybackError: () => {
+        const pb = usePlaybackStore.getState();
+        if (pb.isTransitioning) return;
+        if (pb.isPlaying) {
+          usePlaybackStore.setState({ isPlaying: false });
+          pb.syncExternalWindows(false);
+        }
+      },
+    });
+  }, []);
+
   // Poll MusicKit playback progress smoothly & handle track completion
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -196,12 +268,31 @@ function MainShell() {
       const pb = usePlaybackStore.getState();
       if (!pb.currentTrack || pb.isTransitioning) return;
 
+      if (
+        mk.nowPlayingItem &&
+        !musicKit.doesTrackMatchNowPlaying(pb.currentTrack, mk.nowPlayingItem)
+      ) {
+        return;
+      }
+
       const pos = mk.currentPlaybackTime || 0;
       const dur = mk.currentPlaybackDuration || pb.durationSecs || 0;
       if (mk.isPlaying || pb.isPlaying) {
         pb.tickProgress(pos, dur, mk.isPlaying);
-        if (pos > 2 && dur > 3 && pos >= dur - 0.45 && mk.isPlaying) {
-          pb.next();
+        const latestPb = usePlaybackStore.getState();
+        if (
+          !latestPb.isTransitioning &&
+          latestPb.observedFreshPositionForReqId === latestPb.activePlayReqId &&
+          latestPb.autoAdvanceTriggeredForReqId !== latestPb.activePlayReqId &&
+          pos > 2 &&
+          dur > 3 &&
+          pos >= dur - 0.35 &&
+          mk.isPlaying
+        ) {
+          usePlaybackStore.setState({
+            autoAdvanceTriggeredForReqId: latestPb.activePlayReqId,
+          });
+          void latestPb.next();
         }
       }
     }, 250);

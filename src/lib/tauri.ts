@@ -5,10 +5,12 @@ import type {
   ArtworkCacheStats,
   AuthStatus,
   CachedTrack,
+  DeletePlaylistResult,
   IntegrationStatus,
   LibrarySyncStats,
   MusicKitCredentials,
   ParsedLyrics,
+  PlaylistMutationResult,
   QueueTrack,
 } from "../types/apple";
 
@@ -55,6 +57,7 @@ export interface ArtistHeroMedia {
   isWideBanner: boolean;
   logoUrl?: string;
   invertLogo?: boolean;
+  isWhiteLogo?: boolean;
 }
 
 export function extractArtistHeroMedia(artist?: AppleResource | null): ArtistHeroMedia {
@@ -106,9 +109,10 @@ export function extractArtistHeroMedia(artist?: AppleResource | null): ArtistHer
   const chosenLogo = whiteLogo || colorLogo || centeredLogo;
 
   const logoUrl = chosenLogo?.url ? formatLogoArtworkUrl(chosenLogo.url, 960, 420) : undefined;
+  const isWhiteLogo = Boolean(whiteLogo);
   const invertLogo = !whiteLogo && isDarkHexColor(chosenLogo?.textColor1);
 
-  return { imageUrl, avatarUrl, videoUrl, isWideBanner, logoUrl, invertLogo };
+  return { imageUrl, avatarUrl, videoUrl, isWideBanner, logoUrl, invertLogo, isWhiteLogo };
 }
 
 export function extractAnimatedVideoUrl(resource?: AppleResource | null): string | undefined {
@@ -277,6 +281,230 @@ export async function resolveAlbumDestination(
   return `/search?q=${encodeURIComponent(albumName)}`;
 }
 
+export function trackToAppleRef(track: QueueTrack): [string, string] {
+  const isVideo =
+    track.kind === "music-videos" ||
+    track.kind === "library-music-videos" ||
+    track.kind === "musicVideo";
+  const catalogId = track.catalogId?.trim();
+  if (catalogId) {
+    return [catalogId, isVideo ? "music-videos" : "songs"];
+  }
+  if (track.id.startsWith("i.")) {
+    return [track.id, isVideo ? "library-music-videos" : "library-songs"];
+  }
+  if (track.kind === "library-songs" || track.kind === "library-music-videos") {
+    return [track.id, track.kind];
+  }
+  return [track.id, isVideo ? "music-videos" : "songs"];
+}
+
+export function queueTrackToAppleResource(track: QueueTrack): AppleResource {
+  const [, refType] = trackToAppleRef(track);
+  const isLibrary = track.id.startsWith("i.") || refType.startsWith("library-");
+  const isVideo = refType.includes("video");
+  const type =
+    track.kind === "library-songs" ||
+    track.kind === "songs" ||
+    track.kind === "music-videos" ||
+    track.kind === "library-music-videos"
+      ? track.kind
+      : isLibrary
+        ? isVideo
+          ? "library-music-videos"
+          : "library-songs"
+        : refType;
+
+  return {
+    id: track.id,
+    type,
+    attributes: {
+      name: track.title,
+      artistName: track.artist,
+      albumName: track.album,
+      durationInMillis: track.durationMs,
+      artwork: track.artworkUrl ? { url: track.artworkUrl } : undefined,
+      contentRating: track.isExplicit ? "explicit" : undefined,
+      audioTraits: track.audioTraits,
+      playParams: track.playParams ?? {
+        id: track.id,
+        kind: isVideo ? "musicVideo" : "song",
+        ...(track.catalogId ? { catalogId: track.catalogId } : {}),
+        ...(isLibrary ? { isLibrary: true } : {}),
+      },
+    },
+    relationships: {
+      ...(track.artistId
+        ? {
+            artists: {
+              data: [
+                {
+                  id: track.artistId,
+                  type: track.artistId.startsWith("r.") ? "library-artists" : "artists",
+                  attributes: { name: track.artist },
+                },
+              ],
+            },
+          }
+        : {}),
+      ...(track.albumId
+        ? {
+            albums: {
+              data: [
+                {
+                  id: track.albumId,
+                  type: track.albumId.startsWith("l.") ? "library-albums" : "albums",
+                  attributes: { name: track.album },
+                },
+              ],
+            },
+          }
+        : {}),
+      ...(track.catalogId && track.catalogId !== track.id
+        ? {
+            catalog: {
+              data: [
+                {
+                  id: track.catalogId,
+                  type: isVideo ? "music-videos" : "songs",
+                  attributes: {
+                    name: track.title,
+                    artistName: track.artist,
+                    albumName: track.album,
+                    durationInMillis: track.durationMs,
+                  },
+                },
+              ],
+            },
+          }
+        : {}),
+    },
+  };
+}
+
+const ALLOWED_ARTWORK_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+  "image/gif",
+]);
+const ALLOWED_ARTWORK_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i;
+const MAX_ARTWORK_DIM = 640;
+const MAX_ARTWORK_DATA_URL_LEN = 2 * 1024 * 1024;
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Failed to read artwork file"));
+      }
+    };
+    reader.onerror = () => reject(reader.error || new Error("Failed to read artwork file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function readAndResizeArtworkFile(file: File): Promise<string> {
+  const mime = (file.type || "").toLowerCase();
+  const lowerName = (file.name || "").toLowerCase();
+
+  if (mime === "image/svg+xml" || lowerName.endsWith(".svg")) {
+    throw new Error("SVG images are not supported for playlist artwork.");
+  }
+
+  if (mime) {
+    if (!ALLOWED_ARTWORK_MIME_TYPES.has(mime)) {
+      throw new Error("Unsupported artwork format. Please use PNG, JPEG, WebP, or GIF.");
+    }
+  } else if (!/\.(png|jpe?g|webp|gif)$/i.test(lowerName)) {
+    throw new Error("Unsupported artwork format. Please use PNG, JPEG, WebP, or GIF.");
+  }
+
+  const rawDataUrl = await readFileAsDataUrl(file);
+  if (!ALLOWED_ARTWORK_DATA_URL_RE.test(rawDataUrl)) {
+    throw new Error("Invalid artwork image data.");
+  }
+
+  // Keep animated GIFs intact if already within the 2 MB limit
+  if (mime === "image/gif" && rawDataUrl.length <= MAX_ARTWORK_DATA_URL_LEN) {
+    return rawDataUrl;
+  }
+
+  if (typeof document === "undefined" || typeof Image === "undefined") {
+    if (rawDataUrl.length > MAX_ARTWORK_DATA_URL_LEN) {
+      throw new Error("Artwork file is too large (max 2 MB).");
+    }
+    return rawDataUrl;
+  }
+
+  const probeCanvas = document.createElement("canvas");
+  const probeCtx = typeof probeCanvas.getContext === "function" ? probeCanvas.getContext("2d") : null;
+  if (!probeCtx) {
+    if (rawDataUrl.length > MAX_ARTWORK_DATA_URL_LEN) {
+      throw new Error("Artwork file is too large (max 2 MB).");
+    }
+    return rawDataUrl;
+  }
+
+  const resizedDataUrl = await new Promise<string>((resolve, reject) => {
+    const img = new Image();
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(rawDataUrl);
+    }, 1500);
+
+    img.onload = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      const srcW = img.naturalWidth || img.width || MAX_ARTWORK_DIM;
+      const srcH = img.naturalHeight || img.height || MAX_ARTWORK_DIM;
+      if (srcW <= MAX_ARTWORK_DIM && srcH <= MAX_ARTWORK_DIM && rawDataUrl.length <= MAX_ARTWORK_DATA_URL_LEN) {
+        resolve(rawDataUrl);
+        return;
+      }
+      const scale = Math.min(1, MAX_ARTWORK_DIM / Math.max(srcW, srcH));
+      const targetW = Math.max(1, Math.round(srcW * scale));
+      const targetH = Math.max(1, Math.round(srcH * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(rawDataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      const outMime = mime === "image/png" ? "image/png" : "image/jpeg";
+      let out = canvas.toDataURL(outMime, outMime === "image/jpeg" ? 0.86 : undefined);
+      if (out.length > MAX_ARTWORK_DATA_URL_LEN) {
+        out = canvas.toDataURL("image/jpeg", 0.8);
+      }
+      resolve(out);
+    };
+
+    img.onerror = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      reject(new Error("Could not decode the selected image file."));
+    };
+
+    img.src = rawDataUrl;
+  });
+
+  if (resizedDataUrl.length > MAX_ARTWORK_DATA_URL_LEN) {
+    throw new Error("Artwork file is too large even after resizing (max 2 MB).");
+  }
+  return resizedDataUrl;
+}
+
 export function cachedTrackToQueueTrack(t: CachedTrack): QueueTrack {
   let playParams;
   try {
@@ -355,12 +583,53 @@ export const api = {
     invoke<void>("remove_from_library", { resourceType, id }),
   setRating: (resourceType: string, id: string, value: 1 | -1 | null) =>
     invoke<void>("set_rating", { resourceType, id, value }),
-  createPlaylist: (name: string, description: string | null, tracks: Array<[string, string]>) =>
-    invoke<AppleResource>("create_playlist", { name, description, tracks }),
-  addTracksToPlaylist: (playlistId: string, tracks: Array<[string, string]>) =>
-    invoke<void>("add_tracks_to_playlist", { playlistId, tracks }),
-  updatePlaylistTracks: (playlistId: string, tracks: Array<[string, string]>) =>
-    invoke<void>("update_playlist_tracks", { playlistId, tracks }),
+  createPlaylist: (
+    name: string,
+    description: string | null,
+    tracks: Array<[string, string]>,
+    artworkDataUrl?: string | null,
+    trackResources?: AppleResource[]
+  ) =>
+    invoke<PlaylistMutationResult>("create_playlist", {
+      name,
+      description,
+      tracks,
+      artworkDataUrl: artworkDataUrl ?? null,
+      trackResources,
+    }),
+  updatePlaylistDetails: (playlistId: string, name: string, description: string | null) =>
+    invoke<PlaylistMutationResult>("update_playlist_details", {
+      playlistId,
+      name,
+      description,
+    }),
+  setPlaylistArtwork: (playlistId: string, artworkDataUrl: string | null) =>
+    invoke<PlaylistMutationResult>("set_playlist_artwork", {
+      playlistId,
+      artworkDataUrl,
+    }),
+  deletePlaylist: (playlistId: string) =>
+    invoke<DeletePlaylistResult>("delete_playlist", { playlistId }),
+  addTracksToPlaylist: (
+    playlistId: string,
+    tracks: Array<[string, string]>,
+    trackResources?: AppleResource[]
+  ) =>
+    invoke<PlaylistMutationResult>("add_tracks_to_playlist", {
+      playlistId,
+      tracks,
+      trackResources,
+    }),
+  updatePlaylistTracks: (
+    playlistId: string,
+    tracks: Array<[string, string]>,
+    trackResources?: AppleResource[]
+  ) =>
+    invoke<PlaylistMutationResult>("update_playlist_tracks", {
+      playlistId,
+      tracks,
+      trackResources,
+    }),
 
   fetchTrackLyrics: (params: {
     catalogSongId?: string | null;

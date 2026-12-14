@@ -1,8 +1,16 @@
-import { useEffect, useRef } from "react";
-import type { MouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { DragEvent, MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Play, Heart, DotsThree } from "@phosphor-icons/react";
+import {
+  Play,
+  Heart,
+  DotsThree,
+  DotsSixVertical,
+  ArrowUp,
+  ArrowDown,
+  Trash,
+} from "@phosphor-icons/react";
 import type { QueueTrack } from "../types/apple";
 import { resolveAlbumDestination, resolveArtistDestination } from "../lib/tauri";
 import { usePlaybackStore } from "../stores/playbackStore";
@@ -23,6 +31,10 @@ interface TrackTableProps {
   showArtwork?: boolean;
   showAlbum?: boolean;
   heightClass?: string;
+  canEdit?: boolean;
+  canReorder?: boolean;
+  onRemoveTrack?: (index: number, track: QueueTrack) => void;
+  onReorderTracks?: (fromIndex: number, toIndex: number) => void;
 }
 
 export function TrackTable({
@@ -30,6 +42,10 @@ export function TrackTable({
   showArtwork = true,
   showAlbum = true,
   heightClass = "h-[calc(100vh-290px)]",
+  canEdit = false,
+  canReorder = false,
+  onRemoveTrack,
+  onReorderTracks,
 }: TrackTableProps) {
   const parentRef = useRef<HTMLDivElement | null>(null);
   const navReqIdRef = useRef(0);
@@ -38,6 +54,9 @@ export function TrackTable({
   const trackDisplay = useSettingsStore((s) => s.settings.trackDisplay);
   const { setContextMenu } = useUiStore();
   const isCompact = trackDisplay === "compact";
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const reorderEnabled = canEdit && canReorder;
 
   const rowVirtualizer = useVirtualizer({
     count: tracks.length,
@@ -110,9 +129,43 @@ export function TrackTable({
           const isCurrent = currentTrack?.id === track.id;
           const isFav = !!favorites[track.id];
 
+          const isDropTarget = reorderEnabled && dragOverIndex === virtualRow.index && dragIndex !== virtualRow.index;
+
           return (
             <div
               key={`${track.id}-${virtualRow.index}`}
+              draggable={reorderEnabled}
+              onDragStart={(e: DragEvent<HTMLDivElement>) => {
+                if (!reorderEnabled) return;
+                setDragIndex(virtualRow.index);
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", String(virtualRow.index));
+              }}
+              onDragOver={(e: DragEvent<HTMLDivElement>) => {
+                if (!reorderEnabled) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (dragOverIndex !== virtualRow.index) {
+                  setDragOverIndex(virtualRow.index);
+                }
+              }}
+              onDrop={(e: DragEvent<HTMLDivElement>) => {
+                if (!reorderEnabled) return;
+                e.preventDefault();
+                const fromRaw =
+                  dragIndex !== null
+                    ? dragIndex
+                    : Number.parseInt(e.dataTransfer.getData("text/plain"), 10);
+                setDragIndex(null);
+                setDragOverIndex(null);
+                if (!Number.isNaN(fromRaw) && fromRaw !== virtualRow.index) {
+                  onReorderTracks?.(fromRaw, virtualRow.index);
+                }
+              }}
+              onDragEnd={() => {
+                setDragIndex(null);
+                setDragOverIndex(null);
+              }}
               style={{
                 position: "absolute",
                 top: 0,
@@ -137,8 +190,20 @@ export function TrackTable({
               }}
               className={`group flex items-center border-b border-black/[0.04] dark:border-white/[0.04] transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.05] ${
                 isCompact ? "gap-2.5 px-3.5" : "gap-3 px-4"
-              } ${isCurrent ? "bg-accent/[0.09]" : ""}`}
+              } ${isCurrent ? "bg-accent/[0.09]" : ""} ${
+                isDropTarget ? "ring-1 ring-inset ring-accent/70 bg-accent/[0.06]" : ""
+              }`}
             >
+              {reorderEnabled && (
+                <span
+                  aria-hidden="true"
+                  title="Drag to reorder"
+                  className="shrink-0 cursor-grab text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 active:cursor-grabbing"
+                >
+                  <DotsSixVertical weight="bold" className="h-3.5 w-3.5" />
+                </span>
+              )}
+
               {/* Index / Animated Equalizer / Play */}
               <div className="flex w-7 shrink-0 items-center justify-center">
                 {isCurrent && isPlaying ? (
@@ -249,6 +314,53 @@ export function TrackTable({
               <span className="w-12 shrink-0 text-right font-mono text-[11px] text-zinc-500">
                 {formatDuration(track.durationMs)}
               </span>
+
+              {reorderEnabled && (
+                <div
+                  className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                  onDoubleClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    aria-label={`Move ${track.title} up`}
+                    disabled={virtualRow.index === 0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onReorderTracks?.(virtualRow.index, virtualRow.index - 1);
+                    }}
+                    className="rounded-md p-1 text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none"
+                  >
+                    <ArrowUp weight="bold" className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Move ${track.title} down`}
+                    disabled={virtualRow.index === tracks.length - 1}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onReorderTracks?.(virtualRow.index, virtualRow.index + 1);
+                    }}
+                    className="rounded-md p-1 text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white disabled:opacity-30 disabled:pointer-events-none"
+                  >
+                    <ArrowDown weight="bold" className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+
+              {canEdit && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${track.title} from playlist`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemoveTrack?.(virtualRow.index, track);
+                  }}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  className="rounded-lg p-1 text-zinc-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-rose-500/10 hover:text-rose-500 transition-opacity"
+                >
+                  <Trash weight="light" className="h-3.5 w-3.5" />
+                </button>
+              )}
 
               {/* More menu */}
               <button

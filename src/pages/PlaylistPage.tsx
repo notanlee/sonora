@@ -1,48 +1,212 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
-import { Play, MagnifyingGlass, Shuffle } from "@phosphor-icons/react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Play,
+  MagnifyingGlass,
+  Shuffle,
+  PencilSimple,
+  Plus,
+  Trash,
+  Camera,
+  X,
+} from "@phosphor-icons/react";
 import {
   api,
+  cachedTrackToQueueTrack,
   extractAnimatedVideoUrl,
   formatArtworkUrl,
   resourceToQueueTrack,
 } from "../lib/tauri";
-import type { AppleResource } from "../types/apple";
+import type { AppleResource, QueueTrack } from "../types/apple";
 import { usePlaybackStore } from "../stores/playbackStore";
+import { useLibraryStore } from "../stores/libraryStore";
+import { useUiStore } from "../stores/uiStore";
 import { ArtworkMedia } from "../components/ArtworkMedia";
 import { TrackTable } from "../components/TrackTable";
+
+function mergePlaylistState(
+  prev: AppleResource | null,
+  next: AppleResource
+): AppleResource {
+  if (
+    (prev && prev.id !== next.id) ||
+    next.relationships?.tracks ||
+    !prev?.relationships?.tracks
+  ) {
+    return next;
+  }
+  return {
+    ...next,
+    relationships: {
+      ...(next.relationships || {}),
+      tracks: prev.relationships.tracks,
+    },
+  };
+}
 
 export function PlaylistPage() {
   const { id = "" } = useParams();
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const isLib = params.get("lib") === "1";
 
   const [playlist, setPlaylist] = useState<AppleResource | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // Add Songs picker state
+  const [isAddSongsOpen, setIsAddSongsOpen] = useState(false);
+  const [songQuery, setSongQuery] = useState("");
+  const [catalogHits, setCatalogHits] = useState<QueueTrack[]>([]);
+  const [searchingCatalog, setSearchingCatalog] = useState(false);
+  const [addingTrackId, setAddingTrackId] = useState<string | null>(null);
+
   const { playTracks, playShuffled } = usePlaybackStore();
+  const {
+    tracks: libraryTracks,
+    playlists: storePlaylists,
+    activePlaylist,
+    setActivePlaylist,
+    deletePlaylist,
+    addTracksToPlaylist,
+    removeTrackFromPlaylist,
+    reorderPlaylistTracks,
+  } = useLibraryStore();
+  const { openEditPlaylistModal, addToast } = useUiStore();
 
   useEffect(() => {
     if (!id) return;
+    let cancelled = false;
+    setPlaylist(null);
+    setActivePlaylist(null);
     setLoading(true);
+    setFilter("");
+    setConfirmDelete(false);
+    setIsAddSongsOpen(false);
+    setSongQuery("");
+    setCatalogHits([]);
+
     api
       .getPlaylistDetails(id, isLib)
-      .then(setPlaylist)
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [id, isLib]);
+      .then((res) => {
+        if (cancelled) return;
+        setPlaylist(res);
+        setActivePlaylist(res);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPlaylist(null);
+        setActivePlaylist(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  const tracks = useMemo(() => {
-    const raw = (playlist?.relationships?.tracks?.data || []).map(resourceToQueueTrack);
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isLib, setActivePlaylist]);
+
+  // Keep PlaylistPage in sync with store updates (e.g. edits from PlaylistModal or ContextMenu)
+  const storeMatch = useMemo(
+    () => storePlaylists.find((p) => p.id === id) || null,
+    [storePlaylists, id]
+  );
+
+  useEffect(() => {
+    const candidate =
+      activePlaylist?.id === id ? activePlaylist : storeMatch;
+    if (!candidate) return;
+    setPlaylist((prev) => {
+      if (!prev || prev.id !== id) return candidate;
+      const merged = mergePlaylistState(prev, candidate);
+      return merged === prev ? prev : merged;
+    });
+  }, [id, storeMatch, activePlaylist]);
+
+  // Debounced catalog search for Add Songs picker
+  useEffect(() => {
+    if (!isAddSongsOpen) return;
+    const q = songQuery.trim();
+    if (q.length < 2) {
+      setCatalogHits([]);
+      setSearchingCatalog(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingCatalog(true);
+    const timer = window.setTimeout(() => {
+      api
+        .searchCatalog(q, "songs", 15)
+        .then((res) => {
+          if (cancelled) return;
+          const items = (res.results?.songs?.data || []).map(resourceToQueueTrack);
+          setCatalogHits(items);
+        })
+        .catch(() => {
+          if (!cancelled) setCatalogHits([]);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchingCatalog(false);
+        });
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isAddSongsOpen, songQuery]);
+
+  const pickerResults = useMemo(() => {
+    const q = songQuery.trim().toLowerCase();
+    const localMatches = (
+      q
+        ? libraryTracks.filter(
+            (t) =>
+              t.name.toLowerCase().includes(q) ||
+              t.artistName.toLowerCase().includes(q) ||
+              t.albumName.toLowerCase().includes(q)
+          )
+        : libraryTracks.slice(0, 12)
+    )
+      .slice(0, 15)
+      .map(cachedTrackToQueueTrack);
+
+    const seen = new Set<string>();
+    const combined: QueueTrack[] = [];
+    for (const item of [...localMatches, ...catalogHits]) {
+      const key = item.catalogId || item.id;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(item);
+    }
+    return combined;
+  }, [libraryTracks, catalogHits, songQuery]);
+
+  const allTracks = useMemo(
+    () => (playlist?.relationships?.tracks?.data || []).map(resourceToQueueTrack),
+    [playlist]
+  );
+
+  const filteredEntries = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    if (!q) return raw;
-    return raw.filter(
-      (t) =>
-        t.title.toLowerCase().includes(q) ||
-        t.artist.toLowerCase().includes(q) ||
-        t.album.toLowerCase().includes(q)
+    const entries = allTracks.map((track, rawIndex) => ({ track, rawIndex }));
+    if (!q) return entries;
+    return entries.filter(
+      ({ track }) =>
+        track.title.toLowerCase().includes(q) ||
+        track.artist.toLowerCase().includes(q) ||
+        track.album.toLowerCase().includes(q)
     );
-  }, [playlist, filter]);
+  }, [allTracks, filter]);
+
+  const tracks = useMemo(
+    () => filteredEntries.map((entry) => entry.track),
+    [filteredEntries]
+  );
 
   if (loading) {
     return <div className="py-16 text-center text-sm text-zinc-500">Loading playlist…</div>;
@@ -56,25 +220,91 @@ export function PlaylistPage() {
   const art = formatArtworkUrl(attrs.artwork?.url, 700);
   const videoUrl = extractAnimatedVideoUrl(playlist);
   const desc = attrs.description?.standard || attrs.description?.short || "";
+  const isEditablePlaylist = Boolean(
+    playlist &&
+      (isLib ||
+        playlist.id.startsWith("p.") ||
+        playlist.id.startsWith("local-pl-") ||
+        playlist.type === "library-playlists")
+  );
+  const isLocalOnly = Boolean(playlist.meta?.isLocalOnly || playlist.id.startsWith("local-pl-"));
+  const hasLocalChanges = Boolean(playlist.meta?.hasLocalChanges);
+
+  const handleOpenEdit = () => {
+    openEditPlaylistModal({
+      id: playlist.id,
+      name: attrs.name || "",
+      description: desc,
+      artworkUrl: attrs.artwork?.url,
+    });
+  };
+
+  const handleDeleteConfirm = async () => {
+    setDeleting(true);
+    try {
+      await deletePlaylist(playlist.id);
+      navigate("/library/playlists");
+    } catch (err) {
+      addToast({ type: "error", title: "Failed to delete playlist", detail: String(err) });
+      setDeleting(false);
+    }
+  };
+
+  const handleAddSong = async (track: QueueTrack) => {
+    setAddingTrackId(track.id);
+    try {
+      await addTracksToPlaylist(playlist.id, [track]);
+    } catch (err) {
+      addToast({ type: "error", title: "Failed to add song", detail: String(err) });
+    } finally {
+      setAddingTrackId(null);
+    }
+  };
 
   return (
     <div className="space-y-8 pb-28">
       <div className="flex flex-col md:flex-row gap-8 items-start md:items-end">
-        <div className="bezel-shell w-52 shrink-0 shadow-2xl">
-          <div className="bezel-core aspect-square w-full overflow-hidden p-1.5">
+        <div className="bezel-shell group relative w-52 shrink-0 shadow-2xl">
+          <div className="bezel-core relative aspect-square w-full overflow-hidden p-1.5">
             <ArtworkMedia
               src={art}
               videoUrl={videoUrl}
               alt={attrs.name || "Playlist"}
               className="h-full w-full"
             />
+            {isEditablePlaylist && (
+              <button
+                type="button"
+                aria-label="Edit playlist cover"
+                onClick={handleOpenEdit}
+                className="absolute inset-1.5 flex flex-col items-center justify-center gap-1.5 rounded-xl bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+              >
+                <Camera weight="bold" className="h-5 w-5" />
+                <span className="text-[11px] font-semibold">Edit Cover</span>
+              </button>
+            )}
           </div>
         </div>
 
         <div className="flex-1 space-y-3 min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-            Playlist • {tracks.length} tracks
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+              Playlist •{" "}
+              {filter.trim()
+                ? `${tracks.length} of ${allTracks.length} tracks`
+                : `${allTracks.length} tracks`}
+            </p>
+            {isLocalOnly ? (
+              <span className="inline-flex items-center rounded-full border border-black/10 dark:border-white/15 bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold text-zinc-600 dark:text-zinc-300">
+                Local Sonora
+              </span>
+            ) : hasLocalChanges ? (
+              <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-300">
+                Local Edits
+              </span>
+            ) : null}
+          </div>
+
           <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight">
             {attrs.name}
           </h1>
@@ -82,10 +312,9 @@ export function PlaylistPage() {
             <p className="text-sm font-semibold text-accent">{attrs.curatorName}</p>
           )}
           {desc && (
-            <p
-              className="line-clamp-3 text-xs text-zinc-500 dark:text-zinc-400 max-w-2xl"
-              dangerouslySetInnerHTML={{ __html: desc }}
-            />
+            <p className="line-clamp-3 text-xs text-zinc-500 dark:text-zinc-400 max-w-2xl whitespace-pre-line">
+              {desc}
+            </p>
           )}
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -106,6 +335,62 @@ export function PlaylistPage() {
               <span>Shuffle</span>
             </button>
 
+            {isEditablePlaylist && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleOpenEdit}
+                  className="flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.06] px-4 py-2.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <PencilSimple weight="light" className="h-3.5 w-3.5" />
+                  <span>Edit</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsAddSongsOpen((prev) => !prev)}
+                  className={`flex items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold transition-colors ${
+                    isAddSongsOpen
+                      ? "border-accent/40 bg-accent/15 text-accent"
+                      : "border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.06] hover:bg-black/5 dark:hover:bg-white/10"
+                  }`}
+                >
+                  <Plus weight="bold" className="h-3.5 w-3.5" />
+                  <span>Add Songs</span>
+                </button>
+
+                {!confirmDelete ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="flex items-center gap-1.5 rounded-full border border-rose-500/20 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-500/15"
+                  >
+                    <Trash weight="light" className="h-3.5 w-3.5" />
+                    <span>Delete</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-1">
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => void handleDeleteConfirm()}
+                      className="rounded-full bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
+                    >
+                      {deleting ? "Deleting…" : "Confirm Delete"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => setConfirmDelete(false)}
+                      className="rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-black/5 dark:hover:bg-white/10"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+
             <div className="flex items-center gap-2 rounded-full border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.05] px-3.5 py-1.5">
               <MagnifyingGlass weight="light" className="h-3.5 w-3.5 text-zinc-500" />
               <input
@@ -121,7 +406,99 @@ export function PlaylistPage() {
         </div>
       </div>
 
-      <TrackTable tracks={tracks} showAlbum heightClass="h-[calc(100vh-410px)]" />
+      {isEditablePlaylist && isAddSongsOpen && (
+        <section
+          aria-label="Add songs to playlist"
+          className="rounded-2xl border border-black/10 dark:border-white/10 bg-white/80 dark:bg-zinc-950/80 p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-1 items-center gap-2 rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.05] px-3 py-2">
+              <MagnifyingGlass weight="light" className="h-4 w-4 text-zinc-500" />
+              <input
+                type="search"
+                value={songQuery}
+                onChange={(e) => setSongQuery(e.target.value)}
+                placeholder="Search library or Apple Music songs…"
+                aria-label="Search songs to add"
+                className="w-full bg-transparent text-xs focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              aria-label="Close song picker"
+              onClick={() => setIsAddSongsOpen(false)}
+              className="rounded-lg p-1.5 text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              <X weight="light" className="h-4 w-4" />
+            </button>
+          </div>
+
+          {searchingCatalog && (
+            <p className="text-[11px] text-zinc-500">Searching Apple Music…</p>
+          )}
+
+          {pickerResults.length === 0 ? (
+            <p className="py-4 text-center text-xs text-zinc-500">
+              {songQuery.trim()
+                ? "No matching songs found."
+                : "Type to search Apple Music or your library."}
+            </p>
+          ) : (
+            <div className="max-h-60 overflow-y-auto divide-y divide-black/[0.05] dark:divide-white/[0.05]">
+              {pickerResults.map((candidate) => (
+                <div
+                  key={`${candidate.id}-${candidate.catalogId || ""}`}
+                  className="flex items-center justify-between gap-3 py-2 px-1"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {candidate.title}
+                    </p>
+                    <p className="truncate text-[11px] text-zinc-500">
+                      {candidate.artist}
+                      {candidate.album ? ` • ${candidate.album}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={addingTrackId === candidate.id}
+                    aria-label={`Add ${candidate.title} to playlist`}
+                    onClick={() => void handleAddSong(candidate)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-3 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    <Plus weight="bold" className="h-3 w-3" />
+                    <span>{addingTrackId === candidate.id ? "Adding…" : "Add"}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <TrackTable
+        tracks={tracks}
+        showAlbum
+        heightClass="h-[calc(100vh-410px)]"
+        canEdit={isEditablePlaylist}
+        canReorder={isEditablePlaylist && !filter.trim()}
+        onRemoveTrack={
+          isEditablePlaylist
+            ? (filteredIndex) => {
+                const entry = filteredEntries[filteredIndex];
+                if (!entry) return;
+                void removeTrackFromPlaylist(playlist.id, entry.rawIndex, allTracks);
+              }
+            : undefined
+        }
+        onReorderTracks={
+          isEditablePlaylist && !filter.trim()
+            ? (fromIndex, toIndex) => {
+                void reorderPlaylistTracks(playlist.id, fromIndex, toIndex, allTracks);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

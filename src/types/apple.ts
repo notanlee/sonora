@@ -94,6 +94,23 @@ export interface AppleResource {
       attributes?: { title?: string; [key: string]: unknown };
     }
   >;
+  meta?: {
+    isLocalOnly?: boolean;
+    hasLocalChanges?: boolean;
+    [key: string]: unknown;
+  };
+}
+
+export interface PlaylistMutationResult {
+  playlist: AppleResource;
+  syncedToApple: boolean;
+  fallbackReason?: string | null;
+}
+
+export interface DeletePlaylistResult {
+  deleted: boolean;
+  syncedToApple: boolean;
+  fallbackReason?: string | null;
 }
 
 export interface AuthStatus {

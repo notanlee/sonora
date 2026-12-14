@@ -88,6 +88,40 @@ impl AppleMusicClient {
             .await
     }
 
+    pub async fn put_empty(
+        &self,
+        path_or_url: &str,
+        query: &[(&str, &str)],
+        body: Option<Value>,
+    ) -> AppResult<()> {
+        let _: Value = self
+            .request_json_allow_empty(Method::PUT, path_or_url, query, body)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn patch_json<T: DeserializeOwned>(
+        &self,
+        path_or_url: &str,
+        query: &[(&str, &str)],
+        body: Option<Value>,
+    ) -> AppResult<T> {
+        self.request_json(Method::PATCH, path_or_url, query, body)
+            .await
+    }
+
+    pub async fn patch_empty(
+        &self,
+        path_or_url: &str,
+        query: &[(&str, &str)],
+        body: Option<Value>,
+    ) -> AppResult<()> {
+        let _: Value = self
+            .request_json_allow_empty(Method::PATCH, path_or_url, query, body)
+            .await?;
+        Ok(())
+    }
+
     pub async fn delete_empty(&self, path_or_url: &str, query: &[(&str, &str)]) -> AppResult<()> {
         let _: Value = self
             .request_json_allow_empty(Method::DELETE, path_or_url, query, None)

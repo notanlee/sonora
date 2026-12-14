@@ -12,6 +12,7 @@ import {
   ArrowsOut,
   MusicNote,
 } from "@phosphor-icons/react";
+import { computeLyricLineFontSizes } from "../lib/lyricsSizing";
 import { api } from "../lib/tauri";
 import type { ParsedLyrics, QueueTrack } from "../types/apple";
 
@@ -49,6 +50,7 @@ export function MiniPlayer() {
     lyrics: null,
   });
   const [drawerTab, setDrawerTab] = useState<"none" | "queue" | "lyrics">("none");
+  const [lyricsContainerWidth, setLyricsContainerWidth] = useState<number>(0);
   const lyricsContainerRef = useRef<HTMLDivElement | null>(null);
   const lyricRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const lastScrolledRef = useRef<number>(-1);
@@ -120,6 +122,42 @@ export function MiniPlayer() {
       }
     }
   }, [state.currentTrack?.id, state.lyrics, drawerTab]);
+
+  useLayoutEffect(() => {
+    if (drawerTab !== "lyrics") return;
+    const el = lyricsContainerRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const width = el.clientWidth;
+      setLyricsContainerWidth((prev) => (prev === width ? prev : width));
+    };
+
+    measure();
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => {
+        measure();
+      });
+      observer.observe(el);
+    }
+
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [drawerTab, state.lyrics, state.currentTrack?.id]);
+
+  const lineFontSizes = useMemo(() => {
+    if (!state.lyrics?.lines?.length) return [];
+    return computeLyricLineFontSizes(state.lyrics.lines, {
+      containerWidthPx: lyricsContainerWidth,
+      cinema: false,
+      compactMini: true,
+    });
+  }, [state.lyrics?.lines, lyricsContainerWidth]);
 
   useEffect(() => {
     if (drawerTab !== "lyrics" || activeLyricIdx < 0 || activeLyricIdx === lastScrolledRef.current) {
@@ -375,10 +413,11 @@ export function MiniPlayer() {
                         .catch(() => {});
                     }
                   }}
-                  className={`block w-full whitespace-normal break-words text-left leading-snug transition-all duration-200 hover:blur-0 ${blurClass} ${
+                  style={{ fontSize: `${lineFontSizes[i]}px` }}
+                  className={`block w-[94%] origin-left whitespace-normal break-words text-left font-semibold leading-snug transition-[color,opacity,filter,transform] duration-200 hover:blur-0 ${blurClass} ${
                     isActive
-                      ? "text-[15px] font-bold text-white"
-                      : "text-[13px] font-medium text-white/45 hover:text-white/85"
+                      ? "scale-[1.06] text-white"
+                      : "scale-100 text-white/45 hover:text-white/85"
                   }`}
                 >
                   {line.text}

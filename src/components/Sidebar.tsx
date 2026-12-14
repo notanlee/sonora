@@ -164,7 +164,7 @@ export function Sidebar() {
               <Playlist weight="light" className="h-4 w-4" />
               <span>All Playlists</span>
             </NavLink>
-            {playlists.slice(0, 18).map((pl) => {
+            {playlists.map((pl) => {
               const isPinned = pinnedPlaylistIds.includes(pl.id);
               return (
                 <div key={pl.id} className="group flex items-center gap-1">

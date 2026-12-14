@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+  <title>Sonora — Open-Source Apple Music Client for Windows 11</title>
+  <meta name="description" content="A native-feeling, open-source Apple Music desktop client for Windows 11 built with Tauri v2, Rust, and React. Widevine playback, syllable-synced lyrics, Cinema Mode, Discord-inspired customization, and MIT licensed.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F4F2">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121211">
+  <link rel="icon" href="logo.png?v=1">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sonora">
+  <meta property="og:title" content="Sonora — Open-Source Apple Music Client for Windows 11">
+  <meta property="og:description" content="Widevine CDM playback, syllable-synced lyrics, fluid Cinema Mode, custom playlists, and Windows 11 Mica vibrancy — open-source under the MIT License.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&amp;family=Inter+Tight:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="progress" aria-hidden="true"></div>
+
+  <header class="site">
+    <nav class="bar" aria-label="Main">
+      <a class="pill logo" href="./" aria-label="Sonora home">
+        <img src="logo.png?v=1" alt="" width="20" height="20">
+        <span class="txt">Sonora</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="./" aria-current="page">Home</a>
+        <a href="./#features">Features</a>
+        <a href="./#install">Install</a>
+        <a href="./#faq">FAQ</a>
+        <a href="./privacy/">Privacy</a>
+        <a href="https://github.com/notanlee/sonora">GitHub</a>
+      </div>
+
+      <div class="menu-wrap">
+        <button class="pill" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu">
+          <span>Menu</span>
+        </button>
+        <div class="menu" id="menu" hidden>
+          <a href="./" aria-current="page">Home</a>
+          <a href="./#features">Features</a>
+          <a href="./#install">Install</a>
+          <a href="./#faq">FAQ</a>
+          <a href="./privacy/">Privacy</a>
+          <a href="https://github.com/notanlee/sonora">Source Code</a>
+          <a href="https://github.com/notanlee/sonora/releases/latest">Download</a>
+        </div>
+      </div>
+
+      <span class="grow"></span>
+
+      <button class="pill icon" type="button" data-theme-toggle aria-pressed="false" aria-label="Toggle theme">&#9680;</button>
+      <a class="pill" href="https://github.com/notanlee/sonora">MIT Source</a>
+      <a class="pill solid" href="https://github.com/notanlee/sonora/releases/latest">Download .exe &gt;</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="page">
+      <section class="hero">
+        <div>
+          <span class="eyebrow"><span class="dot" aria-hidden="true"></span> Windows 11 &middot; Tauri v2 &middot; MIT Open Source</span>
+          <h1 class="display">Apple Music, built for Windows 11.</h1>
+          <p class="lead">
+            Sonora pairs a lightweight Rust / Tauri v2 core with a fluid React desktop interface:
+            WebView2 Widevine CDM streaming, syllable-synced lyrics in responsive Cinema Mode,
+            Mica vibrancy, playlist customization, and Discord-inspired appearance controls &mdash;
+            with zero ads and zero telemetry.
+          </p>
+          <div class="cta-row">
+            <a class="pill accent" href="https://github.com/notanlee/sonora/releases/latest">Download Sonora v0.1.0 (x64)</a>
+            <a class="pill" href="https://github.com/notanlee/sonora">View on GitHub</a>
+            <a class="pill" href="./privacy/">Privacy Policy</a>
+          </div>
+          <div class="meta-strip">
+            <span>Windows 11 x64 (WebView2)</span>
+            <span>&bull;</span>
+            <span>MIT License</span>
+            <span>&bull;</span>
+            <span>NSIS Setup (~5.15 MB)</span>
+          </div>
+        </div>
+
+        <aside class="preview-card" aria-label="Sonora Cinema Mode preview">
+          <div class="preview-inner">
+            <div class="preview-top">
+              <span>Cinema Mode &middot; 60fps Sync</span>
+              <span class="preview-badge">Widevine CDM</span>
+            </div>
+            <div class="preview-stage">
+              <div class="preview-art">
+                <img src="logo.png?v=1" alt="Sonora icon">
+              </div>
+              <div class="preview-lyrics">
+                <span class="lyric-dim">Synced to your hardware audio clock</span>
+                <span class="lyric-active">Upfront line sizing, smooth scaling &amp; instant reset</span>
+                <span class="lyric-dim">TTML syllable sweep + LRCLIB fallback</span>
+              </div>
+            </div>
+            <div class="preview-bar">
+              <div class="preview-track-row">
+                <strong>Sonora Desktop Player</strong>
+                <span>10-Band EQ &middot; SMTC &middot; Discord RPC</span>
+              </div>
+              <div class="preview-scrub"><i></i></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <section id="features" class="band">
+        <div class="sec-head">
+          <h2>Built around speed, lyrics &amp; control</h2>
+          <p>Everything inside Sonora runs natively on your PC.</p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <span class="tag">Playback Engine</span>
+            <h3>Zero-Desync Track Switching</h3>
+            <p>Serialized MusicKit operations, monotonic request gating, and multi-track precaching ensure rapid clicks, shuffle switches, and skips always match audio to UI.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag">Lyrics &amp; Cinema</span>
+            <h3>Karaoke TTML &amp; Fluid Scaling</h3>
+            <p>Syllable-synced Apple Music lyrics with Smooth gradient sweep, LRCLIB fallback, active line scale emphasis, instant top scroll reset on switch, and continuous resize adaptation.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag">Artist &amp; Playlist UI</span>
+            <h3>Video Heroes &amp; Custom Playlists</h3>
+            <p>Looping HLS/MP4 artist video banners with top-safe framing, bannerless avatar+logo profiles, clickable artist/album metadata, and custom titles, covers, and song reordering.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag">Personalization</span>
+            <h3>Discord-Inspired Customization</h3>
+            <p>Adjust text readability (12&ndash;24px), UI density, compact track rows, native WebView2 zoom (Ctrl + +/-), non-destructive saturation, High Contrast mode, and HDR tone range.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag">Audio Controls</span>
+            <h3>Output Routing, Fade &amp; EQ</h3>
+            <p>Route audio directly to any output device via <code>setSinkId</code>, choose High (256 kbps AAC) or Standard bitrate, configure transition fades (0&ndash;12s), Sound Check, and 10-band EQ presets.</p>
+          </article>
+
+          <article class="card">
+            <span class="tag">Windows 11 Native</span>
+            <h3>Mica, SMTC, Mini-Player &amp; RPC</h3>
+            <p>Windows 11 Mica/Acrylic vibrancy, hardware media keys (SMTC), minimize-to-tray, always-on-top Mini-Player with lyrics drawer, Discord Rich Presence, and optional Last.fm scrobbling.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="install" class="band">
+        <div class="sec-head">
+          <h2>Install on Windows 11 in under a minute</h2>
+          <p><a href="https://github.com/notanlee/sonora/releases/latest">Latest NSIS Installer &rarr;</a></p>
+        </div>
+
+        <div class="steps-list">
+          <div class="step-item">
+            <span class="step-num">1</span>
+            <div>
+              <h3>Download the installer</h3>
+              <p>Grab <code>Sonora_0.1.0_x64-setup.exe</code> from <a href="https://github.com/notanlee/sonora/releases/latest">GitHub Releases</a>. Windows 11 already includes Microsoft Edge WebView2 Runtime.</p>
+            </div>
+          </div>
+
+          <div class="step-item">
+            <span class="step-num">2</span>
+            <div>
+              <h3>Sign in with Apple Music</h3>
+              <p>Sign in cleanly via the built-in Apple ID window (or supply a <code>media-user-token</code>). Sonora stores your session token locally in Windows Credential Manager.</p>
+            </div>
+          </div>
+
+          <div class="step-item">
+            <span class="step-num">3</span>
+            <div>
+              <h3>Customize your setup</h3>
+              <p>Dial in your UI density, text size, audio output device, Discord Rich Presence, Last.fm scrobbling, and Cinema Mode preferences in Settings.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="faq" class="band">
+        <div class="sec-head">
+          <h2>Questions &amp; Answers</h2>
+          <p>Details on DRM, privacy, and open-source licensing.</p>
+        </div>
+
+        <div class="faq">
+          <details class="faq-item">
+            <summary>Does Sonora require an Apple Developer account?</summary>
+            <p>No. Sonora automatically extracts and validates Apple Music's public web playback JWT from <code>music.apple.com</code> so you only sign in with your regular Apple Music subscription account.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Why do EQ presets mention Widevine CDM in Settings?</summary>
+            <p>When WebView2 plays DRM-protected streams via Widevine EME (<code>com.widevine.alpha</code>), browser security isolates the encrypted audio element from Web Audio DSP nodes. Sonora keeps output device selection, Sound Check capping, and transition volume fades working seamlessly while persisting your 10-band EQ profile for non-DRM streams.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>What happens when Apple Music rejects a playlist edit or delete?</summary>
+            <p>Sonora syncs playlist changes directly with Apple Music when supported and falls back cleanly to local SQLite persistence in Sonora so you never lose custom artwork, descriptions, track order edits, or playlist deletions.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>Does Sonora collect analytics or telemetry?</summary>
+            <p>No. Sonora has zero ads, zero tracking, and zero analytics servers. Read the <a href="./privacy/">Privacy Policy</a> for the full breakdown.</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="page">
+      <div class="foot-grid">
+        <div>
+          <p class="label">Links</p>
+          <ul>
+            <li><a href="https://github.com/notanlee/sonora">GitHub Repository</a></li>
+            <li><a href="https://github.com/notanlee/sonora/releases/latest">Windows Installer</a></li>
+            <li><a href="./privacy/">Privacy Policy</a></li>
+            <li><a href="https://github.com/notanlee/sonora/blob/main/LICENSE">MIT License</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="label">Community &amp; Support</p>
+          <ul>
+            <li><a href="https://github.com/notanlee/sonora/issues">GitHub Issues</a></li>
+            <li>Discord: <code>notanlee</code></li>
+            <li>TikTok: <a href="https://www.tiktok.com/@notanlee1">@notanlee1</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="label">Platform</p>
+          <ul>
+            <li>Windows 11 (x64)</li>
+            <li>Tauri v2 + Rust + React 19</li>
+            <li>Open Source &middot; MIT License</li>
+          </ul>
+        </div>
+      </div>
+
+      <p class="giant" aria-hidden="true">Sonora</p>
+
+      <div class="foot-base">
+        <span>&copy; 2026 An Le (notanlee) &middot; <a href="https://github.com/notanlee/sonora/blob/main/LICENSE">MIT License</a></span>
+        <span>Independent open-source client &middot; Not affiliated with Apple Inc.</span>
+      </div>
+    </div>
+  </footer>
+
+  <button class="totop" type="button" aria-label="Back to top">&#8593;</button>
+  <script src="site.js?v=1" defer></script>
+</body>
+</html>

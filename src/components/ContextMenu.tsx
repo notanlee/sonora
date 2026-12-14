@@ -14,13 +14,13 @@ import {
 import { useUiStore } from "../stores/uiStore";
 import { usePlaybackStore } from "../stores/playbackStore";
 import { useLibraryStore } from "../stores/libraryStore";
-import { api, resourceToQueueTrack } from "../lib/tauri";
+import { api, resourceToQueueTrack, trackToAppleRef } from "../lib/tauri";
 
 export function ContextMenu() {
   const navigate = useNavigate();
   const { contextMenu, setContextMenu, addToast, openPlaylistModal } = useUiStore();
   const { playNextInQueue, playLastInQueue, toggleFavorite, playSingle } = usePlaybackStore();
-  const { playlists } = useLibraryStore();
+  const { playlists, addTracksToPlaylist } = useLibraryStore();
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -152,7 +152,7 @@ export function ContextMenu() {
           type="button"
           onClick={() => {
             setContextMenu(null);
-            openPlaylistModal([[targetId, "songs"]]);
+            openPlaylistModal([trackToAppleRef(track)], [track]);
           }}
           className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-black/5 dark:hover:bg-white/10"
         >
@@ -162,22 +162,18 @@ export function ContextMenu() {
       )}
 
       {track && playlists.length > 0 && (
-        <div className="mt-1 border-t border-black/5 dark:border-white/[0.07] pt-1 max-h-28 overflow-y-auto">
+        <div className="mt-1 border-t border-black/5 dark:border-white/[0.07] pt-1 max-h-40 overflow-y-auto">
           <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
             Add to Playlist
           </p>
-          {playlists.slice(0, 6).map((pl) => (
+          {playlists.map((pl) => (
             <button
               key={pl.id}
               type="button"
               onClick={async () => {
                 setContextMenu(null);
                 try {
-                  await api.addTracksToPlaylist(pl.id, [[targetId, "songs"]]);
-                  addToast({
-                    type: "success",
-                    title: `Added to ${pl.attributes.name || "Playlist"}`,
-                  });
+                  await addTracksToPlaylist(pl.id, [track]);
                 } catch (err) {
                   addToast({ type: "error", title: "Failed to add", detail: String(err) });
                 }

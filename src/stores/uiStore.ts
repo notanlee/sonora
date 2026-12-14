@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { QueueTrack } from "../types/apple";
 
 export interface ToastItem {
   id: string;
@@ -25,7 +26,15 @@ interface UiState {
   isCinemaOpen: boolean;
   isEqOpen: boolean;
   isPlaylistModalOpen: boolean;
+  playlistModalMode: "create" | "edit";
   playlistModalSeedTracks: Array<[string, string]>;
+  playlistModalSeedTrackPayloads: QueueTrack[];
+  editingPlaylist: {
+    id: string;
+    name: string;
+    description: string;
+    artworkUrl?: string;
+  } | null;
   isLoginModalOpen: boolean;
   contextMenu: ContextMenuState | null;
   meshPalette: { primary: string; secondary: string; tertiary: string };
@@ -39,12 +48,22 @@ interface UiState {
   toggleLyrics: () => void;
   setCinemaOpen: (open: boolean) => void;
   setEqOpen: (open: boolean) => void;
-  openPlaylistModal: (seedTracks?: Array<[string, string]>) => void;
+  openPlaylistModal: (
+    seedTracks?: Array<[string, string]>,
+    seedTrackPayloads?: QueueTrack[]
+  ) => void;
+  openEditPlaylistModal: (playlist: {
+    id: string;
+    name: string;
+    description?: string;
+    artworkUrl?: string;
+  }) => void;
   closePlaylistModal: () => void;
   setLoginModalOpen: (open: boolean) => void;
   setContextMenu: (menu: ContextMenuState | null) => void;
   setMeshPalette: (palette: { primary: string; secondary: string; tertiary: string }) => void;
   togglePinPlaylist: (id: string) => void;
+  removePinnedPlaylist: (id: string) => void;
 }
 
 const PINNED_KEY = "sonora.pinnedPlaylists";
@@ -65,7 +84,10 @@ export const useUiStore = create<UiState>((set) => ({
   isCinemaOpen: false,
   isEqOpen: false,
   isPlaylistModalOpen: false,
+  playlistModalMode: "create",
   playlistModalSeedTracks: [],
+  playlistModalSeedTrackPayloads: [],
+  editingPlaylist: null,
   isLoginModalOpen: false,
   contextMenu: null,
   meshPalette: {
@@ -98,9 +120,35 @@ export const useUiStore = create<UiState>((set) => ({
   toggleLyrics: () => set((s) => ({ isLyricsOpen: !s.isLyricsOpen })),
   setCinemaOpen: (open) => set({ isCinemaOpen: open }),
   setEqOpen: (open) => set({ isEqOpen: open }),
-  openPlaylistModal: (seedTracks = []) =>
-    set({ isPlaylistModalOpen: true, playlistModalSeedTracks: seedTracks }),
-  closePlaylistModal: () => set({ isPlaylistModalOpen: false, playlistModalSeedTracks: [] }),
+  openPlaylistModal: (seedTracks = [], seedTrackPayloads = []) =>
+    set({
+      isPlaylistModalOpen: true,
+      playlistModalMode: "create",
+      playlistModalSeedTracks: seedTracks,
+      playlistModalSeedTrackPayloads: seedTrackPayloads,
+      editingPlaylist: null,
+    }),
+  openEditPlaylistModal: (playlist) =>
+    set({
+      isPlaylistModalOpen: true,
+      playlistModalMode: "edit",
+      playlistModalSeedTracks: [],
+      playlistModalSeedTrackPayloads: [],
+      editingPlaylist: {
+        id: playlist.id,
+        name: playlist.name,
+        description: playlist.description || "",
+        artworkUrl: playlist.artworkUrl,
+      },
+    }),
+  closePlaylistModal: () =>
+    set({
+      isPlaylistModalOpen: false,
+      playlistModalMode: "create",
+      playlistModalSeedTracks: [],
+      playlistModalSeedTrackPayloads: [],
+      editingPlaylist: null,
+    }),
   setLoginModalOpen: (open) => set({ isLoginModalOpen: open }),
   setContextMenu: (menu) => set({ contextMenu: menu }),
   setMeshPalette: (meshPalette) => set({ meshPalette }),
@@ -110,6 +158,17 @@ export const useUiStore = create<UiState>((set) => ({
       const next = exists
         ? s.pinnedPlaylistIds.filter((p) => p !== id)
         : [id, ...s.pinnedPlaylistIds];
+      try {
+        localStorage.setItem(PINNED_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return { pinnedPlaylistIds: next };
+    }),
+  removePinnedPlaylist: (id) =>
+    set((s) => {
+      if (!s.pinnedPlaylistIds.includes(id)) return s;
+      const next = s.pinnedPlaylistIds.filter((p) => p !== id);
       try {
         localStorage.setItem(PINNED_KEY, JSON.stringify(next));
       } catch {

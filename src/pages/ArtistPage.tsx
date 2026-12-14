@@ -71,7 +71,11 @@ export function ArtistPage() {
         type="button"
         aria-label={`Play ${attrs.name || "Artist"} top songs`}
         onClick={() => playTracks(topSongs, 0)}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 backdrop-blur-md border border-white/25 text-white shadow-xl transition-transform hover:scale-105 hover:bg-accent active:scale-95"
+        className={
+          hasBannerVideo
+            ? "flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 backdrop-blur-md border border-white/25 text-white shadow-xl transition-transform hover:scale-105 hover:bg-accent active:scale-95"
+            : "flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-white shadow-lg transition-transform hover:scale-105 active:scale-95"
+        }
       >
         <Play weight="fill" className="h-5 w-5 translate-x-[1px]" />
       </button>
@@ -79,21 +83,21 @@ export function ArtistPage() {
 
   return (
     <div className="space-y-10 pb-28">
-      <div className="bezel-shell overflow-hidden shadow-2xl">
-        <div className="relative flex min-h-[380px] sm:min-h-[430px] lg:min-h-[480px] flex-col justify-end overflow-hidden rounded-[calc(1.5rem-0.375rem)] bg-zinc-900 px-6 py-7 sm:px-8 sm:py-8 text-white">
-          <div className="pointer-events-none absolute inset-0">
-            <ArtworkMedia
-              src={hero.imageUrl}
-              videoUrl={hero.videoUrl}
-              alt={attrs.name || "Artist"}
-              className="h-full w-full"
-              objectPosition={heroObjectPosition}
-              roundedClass="rounded-none"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-          </div>
+      {hasBannerVideo ? (
+        <div className="bezel-shell overflow-hidden shadow-2xl">
+          <div className="relative flex min-h-[380px] sm:min-h-[430px] lg:min-h-[480px] flex-col justify-end overflow-hidden rounded-[calc(1.5rem-0.375rem)] bg-zinc-900 px-6 py-7 sm:px-8 sm:py-8 text-white">
+            <div className="pointer-events-none absolute inset-0">
+              <ArtworkMedia
+                src={hero.imageUrl}
+                videoUrl={hero.videoUrl}
+                alt={attrs.name || "Artist"}
+                className="h-full w-full"
+                objectPosition={heroObjectPosition}
+                roundedClass="rounded-none"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+            </div>
 
-          {hasBannerVideo ? (
             <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4 text-center sm:text-left">
               <div className="flex flex-col items-center sm:items-start gap-2 min-w-0">
                 {artistTitleNode}
@@ -105,33 +109,54 @@ export function ArtistPage() {
               </div>
               {playButtonNode}
             </div>
-          ) : (
-            <div
-              data-testid="artist-profile-header"
-              className="relative z-10 flex flex-col sm:flex-row items-center sm:items-end gap-5 sm:gap-6 text-center sm:text-left"
-            >
-              <ArtworkMedia
-                src={hero.avatarUrl || hero.imageUrl}
-                alt={`${attrs.name || "Artist"} avatar`}
-                className="h-28 w-28 sm:h-36 sm:w-36 shrink-0 ring-2 ring-white/25 shadow-2xl"
-                objectPosition="50% 4%"
-                roundedClass="rounded-full"
-              />
-              <div className="flex flex-1 flex-col sm:flex-row items-center sm:items-end justify-between gap-4 min-w-0">
-                <div className="flex flex-col items-center sm:items-start gap-2 min-w-0">
-                  {artistTitleNode}
-                  {genresText && (
-                    <span className="inline-flex items-center rounded-full border border-white/20 bg-black/35 px-3 py-0.5 text-[11px] font-medium tracking-wide text-white/85 backdrop-blur-md">
-                      {genresText}
-                    </span>
-                  )}
-                </div>
-                {playButtonNode}
-              </div>
-            </div>
-          )}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div
+          data-testid="artist-profile-header"
+          className="flex flex-col sm:flex-row items-center sm:items-end gap-5 sm:gap-6 pt-2 text-center sm:text-left"
+        >
+          <ArtworkMedia
+            src={hero.avatarUrl || hero.imageUrl}
+            alt={`${attrs.name || "Artist"} avatar`}
+            className="h-24 w-24 sm:h-32 sm:w-32 shrink-0 ring-1 ring-black/10 dark:ring-white/15 shadow-lg"
+            objectPosition="50% 4%"
+            roundedClass="rounded-full"
+          />
+          <div className="flex flex-1 flex-col sm:flex-row items-center sm:items-end justify-between gap-4 min-w-0">
+            <div className="flex flex-col items-center sm:items-start gap-2 min-w-0">
+              {hero.logoUrl && !logoFailed ? (
+                <h1 className="flex items-center">
+                  <span className="sr-only">{attrs.name}</span>
+                  <img
+                    src={hero.logoUrl}
+                    alt={`${attrs.name || "Artist"} logo`}
+                    aria-hidden="true"
+                    onError={() => setLogoFailed(true)}
+                    className={`max-h-16 sm:max-h-20 max-w-[300px] sm:max-w-[380px] w-auto object-contain ${
+                      hero.isWhiteLogo
+                        ? "brightness-0 dark:brightness-100 dark:drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]"
+                        : hero.invertLogo
+                          ? "dark:brightness-0 dark:invert"
+                          : "drop-shadow-[0_2px_10px_rgba(0,0,0,0.2)]"
+                    }`}
+                  />
+                </h1>
+              ) : (
+                <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-white">
+                  {attrs.name}
+                </h1>
+              )}
+              {genresText && (
+                <span className="inline-flex items-center rounded-full border border-black/10 dark:border-white/15 bg-black/[0.04] dark:bg-white/[0.06] px-3 py-0.5 text-[11px] font-medium tracking-wide text-zinc-600 dark:text-zinc-300">
+                  {genresText}
+                </span>
+              )}
+            </div>
+            {playButtonNode}
+          </div>
+        </div>
+      )}
 
       {topSongs.length > 0 && (
         <section className="space-y-3">

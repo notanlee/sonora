@@ -60,6 +60,12 @@ export interface WidevineStatus {
   detail: string;
 }
 
+export interface PlaybackEventHandlers {
+  onNowPlayingItemDidChange?: (item: MusicKitInstance["nowPlayingItem"] | undefined) => void;
+  onPlaybackStateDidChange?: (isPlaying: boolean, state?: unknown) => void;
+  onMediaPlaybackError?: (error: unknown) => void;
+}
+
 const MUSICKIT_CDN_URL = "https://js-cdn.music.apple.com/musickit/v3/musickit.js";
 
 function extractJwtTeamId(developerToken: string): string | null {
@@ -87,6 +93,99 @@ class MusicKitBridge {
   private fetchPatched = false;
   private loadedQueueIds: string[] = [];
   private loadedQueueIndex = -1;
+  private resolvedCatalogIds = new Map<string, string>();
+  private latestBridgeReqId = 0;
+  private internalReqSeq = 0;
+  private opChain: Promise<void> = Promise.resolve();
+  private eventSubscribers = new Set<PlaybackEventHandlers>();
+  private attachedInstance: MusicKitInstance | null = null;
+  private boundNowPlayingHandler: ((event?: unknown) => void) | null = null;
+  private boundPlaybackStateHandler: ((event?: unknown) => void) | null = null;
+  private boundPlaybackErrorHandler: ((event?: unknown) => void) | null = null;
+
+  private registerReqId(reqId?: number): number {
+    const id = typeof reqId === "number" ? reqId : --this.internalReqSeq;
+    this.latestBridgeReqId = id;
+    return id;
+  }
+
+  private enqueueOp<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.opChain.then(fn, fn);
+    this.opChain = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  private detachListenersFromInstance() {
+    if (!this.attachedInstance) return;
+    try {
+      if (this.boundNowPlayingHandler) {
+        this.attachedInstance.removeEventListener("nowPlayingItemDidChange", this.boundNowPlayingHandler);
+      }
+      if (this.boundPlaybackStateHandler) {
+        this.attachedInstance.removeEventListener("playbackStateDidChange", this.boundPlaybackStateHandler);
+      }
+      if (this.boundPlaybackErrorHandler) {
+        this.attachedInstance.removeEventListener("mediaPlaybackError", this.boundPlaybackErrorHandler);
+      }
+    } catch {
+      // ignore listener removal failures on torn-down MusicKit instances
+    }
+    this.attachedInstance = null;
+    this.boundNowPlayingHandler = null;
+    this.boundPlaybackStateHandler = null;
+    this.boundPlaybackErrorHandler = null;
+  }
+
+  private attachListenersToInstance(mk: MusicKitInstance | null) {
+    if (!mk || this.eventSubscribers.size === 0) return;
+    if (this.attachedInstance === mk) return;
+    this.detachListenersFromInstance();
+
+    this.boundNowPlayingHandler = (event?: unknown) => {
+      const ev = event as { item?: MusicKitInstance["nowPlayingItem"] } | undefined;
+      const item = ev?.item ?? this.instance?.nowPlayingItem;
+      for (const sub of Array.from(this.eventSubscribers)) {
+        try {
+          sub.onNowPlayingItemDidChange?.(item);
+        } catch {
+          // isolate subscriber failures
+        }
+      }
+    };
+
+    this.boundPlaybackStateHandler = (event?: unknown) => {
+      const playing = Boolean(this.instance?.isPlaying);
+      for (const sub of Array.from(this.eventSubscribers)) {
+        try {
+          sub.onPlaybackStateDidChange?.(playing, event);
+        } catch {
+          // isolate subscriber failures
+        }
+      }
+    };
+
+    this.boundPlaybackErrorHandler = (event?: unknown) => {
+      for (const sub of Array.from(this.eventSubscribers)) {
+        try {
+          sub.onMediaPlaybackError?.(event);
+        } catch {
+          // isolate subscriber failures
+        }
+      }
+    };
+
+    try {
+      mk.addEventListener("nowPlayingItemDidChange", this.boundNowPlayingHandler);
+      mk.addEventListener("playbackStateDidChange", this.boundPlaybackStateHandler);
+      mk.addEventListener("mediaPlaybackError", this.boundPlaybackErrorHandler);
+      this.attachedInstance = mk;
+    } catch {
+      this.attachedInstance = null;
+    }
+  }
 
   private rewriteAppleUrl(url: string): string {
     if (!this.proxyPort) return url;
@@ -252,6 +351,7 @@ class MusicKitBridge {
     }
 
     this.instance = mk;
+    this.attachListenersToInstance(mk);
 
     // Apply persisted audio preferences upon initialization
     const settings = useSettingsStore.getState().settings;
@@ -266,6 +366,7 @@ class MusicKitBridge {
 
   clearStoredAuth() {
     this.mediaUserToken = null;
+    this.resolvedCatalogIds.clear();
     if (typeof localStorage !== "undefined") {
       for (const key of Object.keys(localStorage)) {
         if (
@@ -283,6 +384,29 @@ class MusicKitBridge {
 
   getInstance(): MusicKitInstance | null {
     return this.instance;
+  }
+
+  subscribePlaybackEvents(handlers: PlaybackEventHandlers): () => void {
+    this.eventSubscribers.add(handlers);
+    if (this.instance) {
+      this.attachListenersToInstance(this.instance);
+    }
+    return () => {
+      this.eventSubscribers.delete(handlers);
+      if (this.eventSubscribers.size === 0) {
+        this.detachListenersFromInstance();
+      }
+    };
+  }
+
+  syncRepeatMode(repeat: "off" | "all" | "one") {
+    if (!this.instance) return;
+    const mode = repeat === "one" ? 1 : repeat === "all" ? 2 : 0;
+    try {
+      this.instance.repeatMode = mode;
+    } catch {
+      // ignore if repeatMode is read-only
+    }
   }
 
   getPrecisePlaybackTime(): number {
@@ -306,6 +430,86 @@ class MusicKitBridge {
     this.loadedQueueIndex = -1;
   }
 
+  private getNormalizedItemIds(item?: MusicKitInstance["nowPlayingItem"]): string[] {
+    if (!item) return [];
+    const ids = new Set<string>();
+    if (item.id) ids.add(String(item.id));
+    const playParams = (
+      item.attributes as { playParams?: { id?: string; catalogId?: string } } | undefined
+    )?.playParams;
+    if (playParams?.id) ids.add(String(playParams.id));
+    if (playParams?.catalogId) ids.add(String(playParams.catalogId));
+    return Array.from(ids);
+  }
+
+  private recordResolvedCatalogId(track: QueueTrack, catalogId: string) {
+    const keys = [track.id, track.playParams?.id].filter((k): k is string => Boolean(k));
+    for (const key of keys) {
+      if (this.resolvedCatalogIds.size >= 200 && !this.resolvedCatalogIds.has(key)) {
+        const oldest = this.resolvedCatalogIds.keys().next().value;
+        if (oldest !== undefined) this.resolvedCatalogIds.delete(oldest);
+      }
+      this.resolvedCatalogIds.set(key, catalogId);
+    }
+  }
+
+  getResolvedCatalogId(trackId: string): string | undefined {
+    return this.resolvedCatalogIds.get(trackId);
+  }
+
+  doesTrackMatchNowPlaying(
+    track: QueueTrack,
+    item: MusicKitInstance["nowPlayingItem"] | undefined = this.instance?.nowPlayingItem
+  ): boolean {
+    if (!item) return false;
+    const itemIds = this.getNormalizedItemIds(item);
+    if (itemIds.length === 0) return false;
+    const trackIds = new Set<string>();
+    if (track.id) trackIds.add(String(track.id));
+    if (track.catalogId) trackIds.add(String(track.catalogId));
+    if (track.playParams?.id) trackIds.add(String(track.playParams.id));
+    const resolvedFromId = track.id ? this.resolvedCatalogIds.get(track.id) : undefined;
+    if (resolvedFromId) trackIds.add(resolvedFromId);
+    const resolvedFromPlayParams = track.playParams?.id
+      ? this.resolvedCatalogIds.get(track.playParams.id)
+      : undefined;
+    if (resolvedFromPlayParams) trackIds.add(resolvedFromPlayParams);
+    return itemIds.some((id) => trackIds.has(id));
+  }
+
+  syncLoadedQueueIndexByItemId(itemId: string) {
+    if (this.loadedQueueIds.length === 0) return;
+    const itemIds = new Set<string>([String(itemId)]);
+    for (const id of this.getNormalizedItemIds(this.instance?.nowPlayingItem)) {
+      itemIds.add(id);
+    }
+
+    const nextIdx = this.loadedQueueIndex + 1;
+    if (
+      nextIdx >= 0 &&
+      nextIdx < this.loadedQueueIds.length &&
+      itemIds.has(this.loadedQueueIds[nextIdx])
+    ) {
+      this.loadedQueueIndex = nextIdx;
+      return;
+    }
+
+    if (
+      this.loadedQueueIndex >= 0 &&
+      this.loadedQueueIndex < this.loadedQueueIds.length &&
+      itemIds.has(this.loadedQueueIds[this.loadedQueueIndex])
+    ) {
+      return;
+    }
+
+    const foundIdx = this.loadedQueueIds.findIndex((id) => itemIds.has(id));
+    if (foundIdx >= 0) {
+      this.loadedQueueIndex = foundIdx;
+    } else {
+      this.invalidatePreloadedQueue();
+    }
+  }
+
   private resolveCatalogId(track: QueueTrack): string | null {
     if (track.catalogId && !track.catalogId.startsWith("i.") && !track.catalogId.startsWith("l.")) {
       return track.catalogId;
@@ -314,54 +518,95 @@ class MusicKitBridge {
     if (id && !id.startsWith("i.") && !id.startsWith("l.")) {
       return id;
     }
-    return null;
+    return (
+      (track.id ? this.resolvedCatalogIds.get(track.id) : undefined) ||
+      (track.playParams?.id ? this.resolvedCatalogIds.get(track.playParams.id) : undefined) ||
+      null
+    );
   }
 
-  async skipToPreloadedNext(expectedTrack: QueueTrack): Promise<boolean> {
-    if (!this.instance) return false;
-    const expectedId = this.resolveCatalogId(expectedTrack);
-    if (
-      expectedId &&
-      this.loadedQueueIndex >= 0 &&
-      this.loadedQueueIds[this.loadedQueueIndex + 1] === expectedId
-    ) {
-      try {
-        await this.instance.skipToNextItem();
-        await this.instance.play();
-        this.loadedQueueIndex += 1;
-        this.applyAudioPreferencesOnPlayback();
-        return true;
-      } catch {
-        this.invalidatePreloadedQueue();
-        return false;
+  private isNowPlayingSyncedToPreloaded(): boolean {
+    const currentExpectedId = this.loadedQueueIds[this.loadedQueueIndex];
+    if (!currentExpectedId) return false;
+    const nowPlaying = this.instance?.nowPlayingItem;
+    if (!nowPlaying) return true;
+    const itemIds = this.getNormalizedItemIds(nowPlaying);
+    return itemIds.includes(currentExpectedId);
+  }
+
+  async skipToPreloadedNext(expectedTrack: QueueTrack, reqId?: number): Promise<boolean> {
+    const effectiveReqId = this.registerReqId(reqId);
+    return this.enqueueOp(async () => {
+      if (!this.instance || effectiveReqId !== this.latestBridgeReqId) return false;
+      const expectedId = this.resolveCatalogId(expectedTrack);
+      if (
+        expectedId &&
+        this.loadedQueueIndex >= 0 &&
+        this.loadedQueueIds[this.loadedQueueIndex + 1] === expectedId &&
+        this.isNowPlayingSyncedToPreloaded()
+      ) {
+        try {
+          await this.instance.skipToNextItem();
+          if (effectiveReqId !== this.latestBridgeReqId) return false;
+          if (!this.instance.isPlaying) {
+            await this.instance.play();
+            if (effectiveReqId !== this.latestBridgeReqId) return false;
+          }
+          this.loadedQueueIndex += 1;
+          this.applyAudioPreferencesOnPlayback();
+          return true;
+        } catch {
+          if (effectiveReqId === this.latestBridgeReqId) {
+            this.invalidatePreloadedQueue();
+          }
+          return false;
+        }
       }
-    }
-    return false;
+      this.invalidatePreloadedQueue();
+      return false;
+    });
   }
 
-  async skipToPreloadedPrevious(expectedTrack: QueueTrack): Promise<boolean> {
-    if (!this.instance) return false;
-    const expectedId = this.resolveCatalogId(expectedTrack);
-    if (
-      expectedId &&
-      this.loadedQueueIndex > 0 &&
-      this.loadedQueueIds[this.loadedQueueIndex - 1] === expectedId
-    ) {
-      try {
-        await this.instance.skipToPreviousItem();
-        await this.instance.play();
-        this.loadedQueueIndex -= 1;
-        this.applyAudioPreferencesOnPlayback();
-        return true;
-      } catch {
-        this.invalidatePreloadedQueue();
-        return false;
+  async skipToPreloadedPrevious(expectedTrack: QueueTrack, reqId?: number): Promise<boolean> {
+    const effectiveReqId = this.registerReqId(reqId);
+    return this.enqueueOp(async () => {
+      if (!this.instance || effectiveReqId !== this.latestBridgeReqId) return false;
+      const expectedId = this.resolveCatalogId(expectedTrack);
+      if (
+        expectedId &&
+        this.loadedQueueIndex > 0 &&
+        this.loadedQueueIds[this.loadedQueueIndex - 1] === expectedId &&
+        this.isNowPlayingSyncedToPreloaded()
+      ) {
+        try {
+          await this.instance.skipToPreviousItem();
+          if (effectiveReqId !== this.latestBridgeReqId) return false;
+          if (!this.instance.isPlaying) {
+            await this.instance.play();
+            if (effectiveReqId !== this.latestBridgeReqId) return false;
+          }
+          this.loadedQueueIndex -= 1;
+          this.applyAudioPreferencesOnPlayback();
+          return true;
+        } catch {
+          if (effectiveReqId === this.latestBridgeReqId) {
+            this.invalidatePreloadedQueue();
+          }
+          return false;
+        }
       }
-    }
-    return false;
+      this.invalidatePreloadedQueue();
+      return false;
+    });
   }
 
-  async playQueue(tracks: QueueTrack[]): Promise<void> {
+  async playQueue(tracks: QueueTrack[], reqId?: number): Promise<void> {
+    const effectiveReqId = this.registerReqId(reqId);
+    return this.enqueueOp(() => this.playQueueInternal(tracks, effectiveReqId));
+  }
+
+  private async playQueueInternal(tracks: QueueTrack[], effectiveReqId: number): Promise<void> {
+    if (effectiveReqId !== this.latestBridgeReqId) return;
     if (!this.instance) {
       throw new Error("MusicKit is not initialized yet. Sign in or refresh token in Settings.");
     }
@@ -373,7 +618,7 @@ class MusicKitBridge {
 
     if (isStation || !firstCatalogId) {
       this.invalidatePreloadedQueue();
-      await this.playTrack(first);
+      await this.playTrackInternal(first, effectiveReqId);
       return;
     }
 
@@ -386,30 +631,41 @@ class MusicKitBridge {
     }
 
     try {
+      if (effectiveReqId !== this.latestBridgeReqId) return;
       await this.instance.setQueue({
         songs: songIds,
         startWith: 0,
-        startPlaying: true,
+        startPlaying: false,
       });
+      if (effectiveReqId !== this.latestBridgeReqId) return;
       await this.instance.play();
+      if (effectiveReqId !== this.latestBridgeReqId) return;
       this.loadedQueueIds = songIds;
       this.loadedQueueIndex = 0;
       this.applyAudioPreferencesOnPlayback();
     } catch (err) {
+      if (effectiveReqId !== this.latestBridgeReqId) return;
       this.invalidatePreloadedQueue();
       const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
       if (msg.includes("CONTENT_EQUIVALENT") || msg.includes("NOT_FOUND") || msg.includes("404")) {
-        await this.playTrack(first);
+        await this.playTrackInternal(first, effectiveReqId);
         return;
       }
       throw err;
     }
   }
 
-  async playTrack(track: QueueTrack): Promise<void> {
+  async playTrack(track: QueueTrack, reqId?: number): Promise<void> {
+    const effectiveReqId = this.registerReqId(reqId);
+    return this.enqueueOp(() => this.playTrackInternal(track, effectiveReqId));
+  }
+
+  private async playTrackInternal(track: QueueTrack, effectiveReqId: number): Promise<void> {
+    if (effectiveReqId !== this.latestBridgeReqId) return;
     if (!this.instance) {
       throw new Error("MusicKit is not initialized yet. Sign in or refresh token in Settings.");
     }
+    this.invalidatePreloadedQueue();
 
     const id = track.playParams?.id || track.id;
     const isStation = track.kind === "stations" || track.playParams?.kind === "radioStation";
@@ -421,14 +677,15 @@ class MusicKitBridge {
           : null;
 
     const queueWithFallback = async () => {
+      if (effectiveReqId !== this.latestBridgeReqId) return false;
       if (isStation) {
-        await this.instance!.setQueue({ station: id });
-        return;
+        await this.instance!.setQueue({ station: id, startPlaying: false });
+        return effectiveReqId === this.latestBridgeReqId;
       }
 
       try {
         if (catalogCandidate) {
-          await this.instance!.setQueue({ song: catalogCandidate, startPlaying: true });
+          await this.instance!.setQueue({ song: catalogCandidate, startPlaying: false });
         } else {
           await this.instance!.setQueue({
             items: [
@@ -438,10 +695,12 @@ class MusicKitBridge {
                 attributes: { playParams: track.playParams },
               },
             ],
-            startPlaying: true,
+            startPlaying: false,
           });
         }
+        return effectiveReqId === this.latestBridgeReqId;
       } catch (err) {
+        if (effectiveReqId !== this.latestBridgeReqId) return false;
         const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
         if (msg.includes("CONTENT_EQUIVALENT") || msg.includes("NOT_FOUND") || msg.includes("404")) {
           // Resolve equivalent catalog song in the user's active storefront
@@ -450,6 +709,7 @@ class MusicKitBridge {
             "songs",
             5
           );
+          if (effectiveReqId !== this.latestBridgeReqId) return false;
           const candidates = searchResp.results?.songs?.data || [];
           const best =
             candidates.find(
@@ -461,16 +721,19 @@ class MusicKitBridge {
             ) || candidates[0];
 
           if (best?.id) {
-            await this.instance!.setQueue({ song: best.id, startPlaying: true });
-            return;
+            this.recordResolvedCatalogId(track, String(best.id));
+            await this.instance!.setQueue({ song: best.id, startPlaying: false });
+            return effectiveReqId === this.latestBridgeReqId;
           }
         }
         throw err;
       }
     };
 
-    await queueWithFallback();
+    const stillActive = await queueWithFallback();
+    if (!stillActive || effectiveReqId !== this.latestBridgeReqId) return;
     await this.instance.play();
+    if (effectiveReqId !== this.latestBridgeReqId) return;
     this.applyAudioPreferencesOnPlayback();
   }
 
@@ -484,14 +747,40 @@ class MusicKitBridge {
     await this.instance.pause();
   }
 
-  async stop() {
-    if (!this.instance) return;
-    await this.instance.stop();
+  async stop(reqId?: number) {
+    const effectiveReqId = this.registerReqId(reqId);
+    return this.enqueueOp(async () => {
+      if (effectiveReqId !== this.latestBridgeReqId || !this.instance) return;
+      this.invalidatePreloadedQueue();
+      await this.instance.stop();
+    });
   }
 
   async seek(timeSecs: number) {
     if (!this.instance) return;
     await this.instance.seekToTime(Math.max(0, timeSecs));
+  }
+
+  async restartCurrentTrack(
+    reqId?: number,
+    track?: QueueTrack,
+    resumePlayback = true
+  ): Promise<void> {
+    const effectiveReqId = this.registerReqId(reqId);
+    return this.enqueueOp(async () => {
+      if (!this.instance || effectiveReqId !== this.latestBridgeReqId) return;
+      if (track && !this.doesTrackMatchNowPlaying(track)) {
+        await this.playQueueInternal([track], effectiveReqId);
+        return;
+      }
+      await this.instance.seekToTime(0);
+      if (effectiveReqId !== this.latestBridgeReqId) return;
+      if (resumePlayback) {
+        await this.instance.play();
+        if (effectiveReqId !== this.latestBridgeReqId) return;
+        this.applyAudioPreferencesOnPlayback();
+      }
+    });
   }
 
   setVolume(val: number) {

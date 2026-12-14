@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { computeLyricLineFontSizes } from "../lib/lyricsSizing";
 import { musicKit } from "../lib/musickit";
 import { usePlaybackStore } from "../stores/playbackStore";
 
@@ -64,6 +65,7 @@ export function LyricsPanel({
   const [livePosMs, setLivePosMs] = useState<number>(() => positionSecs * 1000);
   const [offsetMs, setOffsetMs] = useState<number>(loadInitialOffset);
   const [mode, setMode] = useState<LyricsMode>(loadInitialMode);
+  const [containerWidth, setContainerWidth] = useState<number>(0);
 
   const trackChanged = prevTrackIdRef.current !== currentTrack?.id;
 
@@ -86,6 +88,41 @@ export function LyricsPanel({
       containerRef.current.scrollTo?.({ top: 0, behavior: "auto" });
     }
   }, [lyrics]);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const width = el.clientWidth;
+      setContainerWidth((prev) => (prev === width ? prev : width));
+    };
+
+    measure();
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => {
+        measure();
+      });
+      observer.observe(el);
+    }
+
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [lyrics, lyricsLoading, cinema, currentTrack?.id]);
+
+  const lineFontSizes = useMemo(() => {
+    if (!lyrics?.lines?.length) return [];
+    return computeLyricLineFontSizes(lyrics.lines, {
+      containerWidthPx: containerWidth,
+      cinema,
+      compactMini: false,
+    });
+  }, [lyrics?.lines, cinema, containerWidth]);
 
   useEffect(() => {
     if (isTransitioning) return;
@@ -343,22 +380,29 @@ export function LyricsPanel({
                     seek(targetSecs);
                   }
                 }}
-                className={`block w-full whitespace-normal break-words text-left transition-all duration-300 ease-spring hover:blur-0 ${blurClass} ${
+                style={{ fontSize: `${lineFontSizes[i]}px` }}
+                className={`block origin-left whitespace-normal break-words text-left font-semibold leading-snug transition-[color,opacity,filter,transform] duration-300 ease-spring hover:blur-0 ${
+                  cinema ? "w-[92%]" : "w-[94%]"
+                } ${
+                  isActive ? (cinema ? "scale-[1.08]" : "scale-[1.06]") : "scale-100"
+                } ${blurClass} ${
                   line.isBackground
                     ? cinema
                       ? "pl-[clamp(1rem,2vw,1.75rem)] text-[clamp(0.95rem,1.4vw,1.5rem)] opacity-75"
-                      : "pl-5 text-base opacity-75"
-                    : ""
+                      : "pl-5 opacity-75"
+                    : cinema
+                      ? "text-[clamp(1.2rem,2vw,2.25rem)]"
+                      : ""
                 } ${
                   cinema
                     ? isActive
-                      ? `${line.isBackground ? "" : "text-[clamp(1.5rem,2.5vw,3rem)]"} font-extrabold leading-tight text-white scale-[1.01] origin-left`
+                      ? "text-white"
                       : isPast
-                        ? `${line.isBackground ? "" : "text-[clamp(1.2rem,2vw,2.25rem)]"} font-semibold leading-snug text-white/35 hover:text-white/80`
-                        : `${line.isBackground ? "" : "text-[clamp(1.2rem,2vw,2.25rem)]"} font-semibold leading-snug text-white/50 hover:text-white/85`
+                        ? "text-white/35 hover:text-white/80"
+                        : "text-white/50 hover:text-white/85"
                     : isActive
-                      ? `${line.isBackground ? "" : "text-xl"} font-bold text-zinc-950 dark:text-white`
-                      : `${line.isBackground ? "" : "text-base"} font-medium text-zinc-500/75 dark:text-zinc-400/65 hover:text-zinc-900 dark:hover:text-zinc-100`
+                      ? "text-zinc-950 dark:text-white"
+                      : "text-zinc-500/75 dark:text-zinc-400/65 hover:text-zinc-900 dark:hover:text-zinc-100"
                 }`}
               >
                 {lyrics.isSyllableSynced && line.words.length > 0 ? (

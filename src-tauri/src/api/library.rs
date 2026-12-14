@@ -261,12 +261,77 @@ pub async fn update_playlist_tracks(
         .map(|(id, kind)| json!({ "id": id, "type": kind }))
         .collect();
     let body = json!({ "data": data });
-    let _: Value = client
-        .put_json(
+    client
+        .put_empty(
             &format!("/v1/me/library/playlists/{playlist_id}/tracks"),
             &[],
             Some(body),
         )
-        .await?;
-    Ok(())
+        .await
+}
+
+pub async fn update_playlist_metadata(
+    client: &AppleMusicClient,
+    playlist_id: &str,
+    name: &str,
+    description: Option<&str>,
+) -> AppResult<()> {
+    let mut attrs = serde_json::Map::new();
+    attrs.insert("name".into(), json!(name));
+    if let Some(desc) = description {
+        attrs.insert("description".into(), json!(desc));
+    }
+    let body = json!({ "attributes": Value::Object(attrs) });
+    client
+        .patch_empty(
+            &format!("/v1/me/library/playlists/{playlist_id}"),
+            &[],
+            Some(body),
+        )
+        .await
+}
+
+pub async fn delete_library_playlist(
+    client: &AppleMusicClient,
+    playlist_id: &str,
+) -> AppResult<()> {
+    client
+        .delete_empty(&format!("/v1/me/library/playlists/{playlist_id}"), &[])
+        .await
+}
+
+pub fn is_api_unsupported_or_offline(err: &AppError) -> bool {
+    match err {
+        AppError::Api { status, .. } => {
+            matches!(status, 400 | 403 | 404 | 405 | 500 | 501 | 502 | 503)
+        }
+        AppError::Unauthorized(_) | AppError::Network(_) => true,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn api_unsupported_or_offline_matches_expected_errors() {
+        for status in [400, 403, 404, 405, 500, 501, 502, 503] {
+            let err = AppError::Api {
+                status,
+                message: "unsupported".into(),
+            };
+            assert!(is_api_unsupported_or_offline(&err), "status {status} should fallback");
+        }
+        assert!(is_api_unsupported_or_offline(&AppError::Unauthorized(
+            "missing token".into()
+        )));
+        assert!(!is_api_unsupported_or_offline(&AppError::Api {
+            status: 429,
+            message: "rate limited".into(),
+        }));
+        assert!(!is_api_unsupported_or_offline(&AppError::Internal(
+            "validation".into()
+        )));
+    }
 }

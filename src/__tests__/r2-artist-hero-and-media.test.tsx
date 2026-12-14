@@ -245,14 +245,20 @@ describe("R2 — Artist Page Banner Video, Profile Fallback & Top-Safe Framing",
       expect(playTracksSpy).toHaveBeenCalledTimes(1);
     });
 
-    it("renders profile-style header with circular avatar, preserved artwork, and top-safe framing when no banner video is available", async () => {
+    it("renders compact bannerless header with circular avatar, name, genre tag, and play button on normal page background when no banner video is available", async () => {
       const artistWithoutVideo = makeArtistResource({
         name: "Low G",
         artwork: { url: "https://example.com/lowg/{w}x{h}.{f}" },
+        editorialArtwork: {
+          subscriptionHero: { url: "https://example.com/lowg-hero/{w}x{h}.{f}" },
+          storeFlowcase: { url: "https://example.com/lowg-logo/{w}x{h}.{f}" },
+        },
       });
       vi.spyOn(api, "getArtistDetails").mockResolvedValue(artistWithoutVideo);
+      const playTracksSpy = vi.fn().mockResolvedValue(undefined);
+      usePlaybackStore.setState({ playTracks: playTracksSpy });
 
-      render(
+      const { container } = render(
         <MemoryRouter initialEntries={["/artist/artist-2"]}>
           <Routes>
             <Route path="/artist/:id" element={<ArtistPage />} />
@@ -263,14 +269,61 @@ describe("R2 — Artist Page Banner Video, Profile Fallback & Top-Safe Framing",
       const profileHeader = await screen.findByTestId("artist-profile-header");
       expect(profileHeader).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Low G" })).toBeInTheDocument();
+      expect(screen.getByText("Jazz • Pop")).toBeInTheDocument();
+
+      // No static background banner image or bezel/dark banner container
+      expect(screen.queryByAltText("Low G")).toBeNull();
+      expect(container.querySelector("video")).toBeNull();
+      expect(profileHeader.closest(".bezel-shell")).toBeNull();
+      expect(container.querySelector(".bezel-shell")).toBeNull();
+      expect(profileHeader.closest(".bg-zinc-900")).toBeNull();
+      expect(container.querySelector(".bg-zinc-900")).toBeNull();
 
       const avatarImg = screen.getByAltText("Low G avatar") as HTMLImageElement;
       expect(avatarImg.src).toBe("https://example.com/lowg/600x600.jpg");
       expect(avatarImg.style.objectPosition).toBe("50% 4%");
       expect(avatarImg.closest(".rounded-full")).toBeTruthy();
 
-      const bgImg = screen.getByAltText("Low G") as HTMLImageElement;
-      expect(bgImg.style.objectPosition).toMatch(/^50% (0%|4%)$/);
+      const playBtn = screen.getByRole("button", { name: /Play Low G top songs/i });
+      fireEvent.click(playBtn);
+      expect(playTracksSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("renders artist name artwork logo in bannerless profile header when available and falls back to text on error", async () => {
+      const artistWithLogoOnly = makeArtistResource({
+        name: "Đen",
+        artwork: { url: "https://example.com/den/{w}x{h}.{f}" },
+        editorialArtwork: {
+          musicContentWhiteLogoTrimmed: {
+            url: "https://example.com/den-logo/{w}x{h}.{f}",
+          },
+        },
+      });
+      vi.spyOn(api, "getArtistDetails").mockResolvedValue(artistWithLogoOnly);
+
+      const { container } = render(
+        <MemoryRouter initialEntries={["/artist/artist-3"]}>
+          <Routes>
+            <Route path="/artist/:id" element={<ArtistPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+
+      const profileHeader = await screen.findByTestId("artist-profile-header");
+      expect(profileHeader).toBeInTheDocument();
+      expect(container.querySelector(".bezel-shell")).toBeNull();
+      expect(container.querySelector("video")).toBeNull();
+
+      expect(screen.getByAltText("Đen avatar")).toBeInTheDocument();
+      const logoImg = screen.getByAltText("Đen logo") as HTMLImageElement;
+      expect(logoImg.src).toContain("https://example.com/den-logo/960x420");
+      expect(screen.getByRole("heading", { name: "Đen" })).toBeInTheDocument();
+
+      fireEvent.error(logoImg);
+
+      expect(screen.queryByAltText("Đen logo")).toBeNull();
+      const fallbackHeading = screen.getByRole("heading", { name: "Đen" });
+      expect(fallbackHeading).toHaveTextContent("Đen");
     });
   });
 });

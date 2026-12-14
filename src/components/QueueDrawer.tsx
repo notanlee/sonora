@@ -14,6 +14,7 @@ export function QueueDrawer() {
     queue,
     history,
     playSingle,
+    playQueueIndex,
     reorderQueue,
     removeFromQueue,
     clearQueue,
@@ -131,7 +132,7 @@ export function QueueDrawer() {
                     />
                     <button
                       type="button"
-                      onClick={() => playSingle(track)}
+                      onClick={() => playQueueIndex(idx)}
                       className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
                     >
                       <ArtworkMedia

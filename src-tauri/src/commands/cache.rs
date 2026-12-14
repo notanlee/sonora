@@ -30,19 +30,22 @@ pub async fn sync_library(state: State<'_, AppState>) -> AppResult<LibrarySyncSt
 
     let albums = albums_res.map(|r| r.data).unwrap_or_default();
     let artists = artists_res.map(|r| r.data).unwrap_or_default();
-    let playlists = playlists_res.map(|r| r.data).unwrap_or_default();
     let videos = videos_res.map(|r| r.data).unwrap_or_default();
 
     state.db.save_library_resources("albums", &albums)?;
     state.db.save_library_resources("artists", &artists)?;
-    state.db.save_library_resources("playlists", &playlists)?;
+    if let Ok(playlists_page) = playlists_res {
+        state.db.replace_synced_playlists(&playlists_page.data)?;
+    }
     state.db.save_library_resources("music-videos", &videos)?;
+
+    let merged_playlists = state.db.get_merged_library_playlists()?;
 
     Ok(LibrarySyncStats {
         tracks: track_count,
         albums: albums.len(),
         artists: artists.len(),
-        playlists: playlists.len(),
+        playlists: merged_playlists.len(),
     })
 }
 
@@ -67,7 +70,11 @@ pub async fn get_cached_library_resources(
     state: State<'_, AppState>,
     kind: String,
 ) -> AppResult<Vec<Resource>> {
-    state.db.load_library_resources(&kind)
+    if kind == "playlists" {
+        state.db.get_merged_library_playlists()
+    } else {
+        state.db.load_library_resources(&kind)
+    }
 }
 
 #[tauri::command]
