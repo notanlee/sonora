@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>try{var r=document.documentElement,t=localStorage.getItem('theme');if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('js-motion');}}catch(e){}</script>
   <title>Privacy Policy — Sonora</title>
   <meta name="description" content="How the Sonora Windows Apple Music desktop app handles, stores, and protects your information.">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F4F2">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121211">
-  <link rel="icon" href="../logo.png?v=1">
+  <link rel="icon" href="../logo.png?v=2">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Sonora">
   <meta property="og:title" content="Privacy Policy — Sonora">
@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&amp;family=Inter+Tight:wght@600;700;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css?v=1">
+  <link rel="stylesheet" href="../style.css?v=2">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -25,7 +25,7 @@
   <header class="site">
     <nav class="bar" aria-label="Main">
       <a class="pill logo" href="../" aria-label="Sonora home">
-        <img src="../logo.png?v=1" alt="" width="20" height="20">
+        <img src="../logo.png?v=2" alt="" width="20" height="20">
         <span class="txt">Sonora</span>
       </a>
 
@@ -42,7 +42,7 @@
         <button class="pill" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu">
           <span>Privacy</span>
         </button>
-        <div class="menu" id="menu" hidden>
+        <div class="menu t-dropdown" id="menu" data-origin="top-left">
           <a href="../">Home</a>
           <a href="../#features">Features</a>
           <a href="../#install">Install</a>
@@ -56,16 +56,19 @@
       <span class="grow"></span>
 
       <button class="pill icon" type="button" data-theme-toggle aria-pressed="false" aria-label="Toggle theme">&#9680;</button>
+      <a class="pill hide-sm" href="https://github.com/notanlee/sonora">MIT Source</a>
       <a class="pill solid" href="https://github.com/notanlee/sonora/releases/latest">Download .exe &gt;</a>
     </nav>
   </header>
 
   <main id="main" class="doc" tabindex="-1">
     <div class="wrap">
-      <h1>Privacy Policy</h1>
-      <p class="meta">Effective December 14, 2026 &middot; Open-source MIT License</p>
+      <div class="t-stagger">
+        <h1 class="t-stagger-line t-stagger-line--1">Privacy Policy</h1>
+        <p class="meta t-stagger-line t-stagger-line--2">Effective December 14, 2026 &middot; Open-source MIT License</p>
+      </div>
 
-      <div class="summary">
+      <div class="summary" data-reveal>
         <h2>Summary</h2>
         <ul>
           <li>No ads, no analytics, no telemetry, and no developer-operated tracking servers. We never sell or collect your data.</li>
@@ -180,6 +183,6 @@
   </footer>
 
   <button class="totop" type="button" aria-label="Back to top">&#8593;</button>
-  <script src="../site.js?v=1" defer></script>
+  <script src="../site.js?v=2" defer></script>
 </body>
 </html>
