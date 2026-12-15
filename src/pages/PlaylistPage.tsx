@@ -29,18 +29,24 @@ function mergePlaylistState(
   prev: AppleResource | null,
   next: AppleResource
 ): AppleResource {
-  if (
-    (prev && prev.id !== next.id) ||
-    next.relationships?.tracks ||
-    !prev?.relationships?.tracks
-  ) {
+  if (!prev || prev.id !== next.id || !prev.relationships?.tracks) {
+    return next;
+  }
+  const nextTracks = next.relationships?.tracks;
+  const prevTracks = prev.relationships.tracks;
+  const shouldPreservePrev =
+    !nextTracks ||
+    (Boolean(nextTracks.next) &&
+      !prevTracks.next &&
+      (prevTracks.data?.length ?? 0) > (nextTracks.data?.length ?? 0));
+  if (!shouldPreservePrev) {
     return next;
   }
   return {
     ...next,
     relationships: {
       ...(next.relationships || {}),
-      tracks: prev.relationships.tracks,
+      tracks: prevTracks,
     },
   };
 }
@@ -72,6 +78,7 @@ export function PlaylistPage() {
     playlists: storePlaylists,
     activePlaylist,
     setActivePlaylist,
+    upsertLoadedPlaylist,
     deletePlaylist,
     addTracksToPlaylist,
     removeTrackFromPlaylist,
@@ -108,12 +115,31 @@ export function PlaylistPage() {
       .getPlaylistDetails(id, isLib)
       .then((res) => {
         if (cancelled) return;
+        if (
+          isLib ||
+          res.type === "library-playlists" ||
+          res.id.startsWith("p.") ||
+          res.id.startsWith("local-pl-")
+        ) {
+          upsertLoadedPlaylist(res);
+        }
         setPlaylist(res);
         setActivePlaylist(res);
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        if (!hasCachedTracks) {
+        if (hasCachedTracks) {
+          addToast({
+            type: "info",
+            title: "Could not refresh full playlist from Apple Music",
+            detail: String(err),
+          });
+        } else {
+          addToast({
+            type: "error",
+            title: "Failed to load playlist",
+            detail: String(err),
+          });
           setPlaylist(null);
           setActivePlaylist(null);
         }
@@ -128,7 +154,7 @@ export function PlaylistPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, isLib, setActivePlaylist]);
+  }, [id, isLib, setActivePlaylist, upsertLoadedPlaylist, addToast]);
 
   // Keep PlaylistPage in sync with store updates (e.g. edits from PlaylistModal or ContextMenu)
   const storeMatch = useMemo(

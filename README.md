@@ -1,12 +1,14 @@
 <div align="center">
 
+<img src="./site/logo.png" width="76" height="76" alt="Sonora logo" />
+
 # Sonora
 
 **An open-source, native-feeling Apple Music desktop client for Windows 11.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-FA2D48?style=flat-square)](./LICENSE)
 [![Website](https://img.shields.io/badge/Website-notanlee.github.io%2Fsonora-121211?style=flat-square)](https://notanlee.github.io/sonora/)
-[![Release](https://img.shields.io/badge/Release-v0.1.0-FA2D48?style=flat-square)](https://github.com/notanlee/sonora/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v0.1.1-FA2D48?style=flat-square)](https://github.com/notanlee/sonora/releases/latest)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-24C8DB?style=flat-square&logo=tauri&logoColor=white)](https://v2.tauri.app/)
 [![Rust](https://img.shields.io/badge/Rust-2021-DEA584?style=flat-square&logo=rust&logoColor=111111)](https://www.rust-lang.org/)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=111111)](https://react.dev/)
@@ -113,7 +115,7 @@ sonora/
 
 ## Installation (Windows 11)
 
-1. Go to [**Releases**](https://github.com/notanlee/sonora/releases/latest) and download **`Sonora_0.1.0_x64-setup.exe`**.
+1. Go to [**Releases**](https://github.com/notanlee/sonora/releases/latest) and download **`Sonora_0.1.1_x64-setup.exe`**.
 2. Run the NSIS installer on **Windows 11 (x64)** (Microsoft Edge WebView2 Runtime is built into Windows 11).
 3. Launch **Sonora** and sign in with your Apple ID (or paste your `media-user-token` in **Settings**).
 
@@ -153,7 +155,7 @@ pnpm tauri build
 
 Built artifacts are placed in:
 - `src-tauri/target/release/sonora.exe`
-- `src-tauri/target/release/bundle/nsis/Sonora_0.1.0_x64-setup.exe`
+- `src-tauri/target/release/bundle/nsis/Sonora_0.1.1_x64-setup.exe`
 
 ---
 

@@ -67,15 +67,13 @@ export function AlbumPage() {
   return (
     <div className="space-y-8 pb-28">
       <div className="flex flex-col md:flex-row gap-8 items-start md:items-end">
-        <div className="bezel-shell w-56 shrink-0 shadow-2xl">
-          <div className="bezel-core aspect-square w-full overflow-hidden p-1.5">
-            <ArtworkMedia
-              src={art}
-              videoUrl={videoUrl}
-              alt={attrs.name || "Album"}
-              className="h-full w-full"
-            />
-          </div>
+        <div className="w-56 shrink-0 aspect-square overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.1] bg-white/50 dark:bg-white/[0.03] shadow-xl">
+          <ArtworkMedia
+            src={art}
+            videoUrl={videoUrl}
+            alt={attrs.name || "Album"}
+            className="h-full w-full"
+          />
         </div>
 
         <div className="flex-1 space-y-3 min-w-0">

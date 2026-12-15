@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Fire } from "@phosphor-icons/react";
 import { api, resourceToQueueTrack } from "../lib/tauri";
 import type { AppleResource } from "../types/apple";
 import { ResourceCard } from "../components/ResourceCard";
@@ -36,14 +35,8 @@ export function BrowsePage() {
   }, []);
 
   return (
-    <div className="space-y-10 pb-28">
-      <div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.06] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-600 dark:text-zinc-300">
-          <Fire weight="fill" className="h-3 w-3 text-accent" />
-          Editorial & Charts
-        </span>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">Browse</h1>
-      </div>
+    <div className="space-y-8 pb-28">
+      <h1 className="font-display text-3xl font-bold tracking-tight">Browse</h1>
 
       {loading ? (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">

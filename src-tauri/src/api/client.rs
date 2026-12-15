@@ -18,6 +18,9 @@ pub struct AppleMusicClient {
     pub http: reqwest::Client,
     pub tokens: TokenManager,
     storefront: Arc<RwLock<String>>,
+    base_url: String,
+    dev_token_override: Option<String>,
+    user_token_override: Option<String>,
 }
 
 impl AppleMusicClient {
@@ -26,10 +29,37 @@ impl AppleMusicClient {
             http,
             tokens,
             storefront: Arc::new(RwLock::new("us".to_string())),
+            base_url: AMP_API_BASE.to_string(),
+            dev_token_override: None,
+            user_token_override: None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn new_with_base_url_and_tokens(
+        http: reqwest::Client,
+        tokens: TokenManager,
+        base_url: impl Into<String>,
+        dev_token: impl Into<String>,
+        user_token: Option<String>,
+    ) -> Self {
+        Self {
+            http,
+            tokens,
+            storefront: Arc::new(RwLock::new("us".to_string())),
+            base_url: base_url.into(),
+            dev_token_override: Some(dev_token.into()),
+            user_token_override: user_token,
         }
     }
 
     pub fn has_user_token(&self) -> bool {
+        if let Some(ref tok) = self.user_token_override {
+            return !tok.trim().is_empty();
+        }
+        if self.dev_token_override.is_some() {
+            return false;
+        }
         Vault::get_secret(KEY_MEDIA_USER_TOKEN)
             .ok()
             .flatten()
@@ -178,36 +208,44 @@ impl AppleMusicClient {
         query: &[(&str, &str)],
         body: Option<Value>,
     ) -> AppResult<String> {
-        let url = if path_or_url.starts_with("http://") || path_or_url.starts_with("https://") {
-            path_or_url.to_string()
-        } else {
-            format!("{AMP_API_BASE}{path_or_url}")
-        };
+        let url = resolve_request_url(&self.base_url, path_or_url);
+        let filtered_query = filter_duplicate_query_params(&url, query);
 
         let mut refreshed_jwt = false;
         let mut rate_attempt: u32 = 0;
 
         loop {
-            let dev_tok = self.tokens.get_developer_token(false).await?;
+            let dev_tok_str = if let Some(ref override_tok) = self.dev_token_override {
+                override_tok.clone()
+            } else {
+                self.tokens.get_developer_token(false).await?.token
+            };
             let mut headers = HeaderMap::new();
             headers.insert(USER_AGENT, HeaderValue::from_static(BROWSER_UA));
             headers.insert(ORIGIN, HeaderValue::from_static("https://music.apple.com"));
             headers.insert(REFERER, HeaderValue::from_static("https://music.apple.com/"));
             headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
 
-            let auth_val = HeaderValue::from_str(&format!("Bearer {}", dev_tok.token))
+            let auth_val = HeaderValue::from_str(&format!("Bearer {dev_tok_str}"))
                 .map_err(|e| AppError::Internal(e.to_string()))?;
             headers.insert(AUTHORIZATION, auth_val);
 
-            if let Ok(Some(mut_tok)) = Vault::get_secret(KEY_MEDIA_USER_TOKEN) {
+            let user_tok = if let Some(ref tok) = self.user_token_override {
+                Some(tok.clone())
+            } else if self.dev_token_override.is_some() {
+                None
+            } else {
+                Vault::get_secret(KEY_MEDIA_USER_TOKEN).ok().flatten()
+            };
+            if let Some(mut_tok) = user_tok {
                 if let Ok(hv) = HeaderValue::from_str(&mut_tok) {
                     headers.insert("Music-User-Token", hv);
                 }
             }
 
             let mut req = self.http.request(method.clone(), &url).headers(headers);
-            if !query.is_empty() {
-                req = req.query(query);
+            if !filtered_query.is_empty() {
+                req = req.query(&filtered_query);
             }
             if let Some(ref b) = body {
                 req = req.json(b);
@@ -217,7 +255,7 @@ impl AppleMusicClient {
             let resp = req.send().await?;
             let status = resp.status();
 
-            if status == StatusCode::UNAUTHORIZED && !refreshed_jwt {
+            if status == StatusCode::UNAUTHORIZED && !refreshed_jwt && self.dev_token_override.is_none() {
                 warn!("Received 401 from amp-api; refreshing public Developer JWT");
                 refreshed_jwt = true;
                 let _ = self.tokens.get_developer_token(true).await?;
@@ -259,6 +297,52 @@ impl AppleMusicClient {
     }
 }
 
+pub fn resolve_request_url(base_url: &str, path_or_url: &str) -> String {
+    if path_or_url.starts_with("http://") || path_or_url.starts_with("https://") {
+        path_or_url.to_string()
+    } else {
+        format!(
+            "{}/{}",
+            base_url.trim_end_matches('/'),
+            path_or_url.trim_start_matches('/')
+        )
+    }
+}
+
+fn decode_query_key(raw_key: &str) -> String {
+    let plus_spaces = raw_key.replace('+', " ");
+    urlencoding::decode(&plus_spaces)
+        .map(|c| c.into_owned())
+        .unwrap_or_else(|_| raw_key.to_string())
+}
+
+pub fn filter_duplicate_query_params<'a>(
+    url: &str,
+    query: &[(&'a str, &'a str)],
+) -> Vec<(&'a str, &'a str)> {
+    let before_frag = url.split('#').next().unwrap_or(url);
+    let mut existing_keys = std::collections::HashSet::new();
+    if let Some((_, qs)) = before_frag.split_once('?') {
+        for pair in qs.split('&') {
+            if pair.is_empty() {
+                continue;
+            }
+            let raw_key = pair.split_once('=').map(|(k, _)| k).unwrap_or(pair);
+            existing_keys.insert(decode_query_key(raw_key));
+        }
+    }
+
+    let mut seen_incoming = std::collections::HashSet::new();
+    query
+        .iter()
+        .copied()
+        .filter(|(k, _)| {
+            let decoded = decode_query_key(k);
+            !existing_keys.contains(&decoded) && seen_incoming.insert(decoded)
+        })
+        .collect()
+}
+
 pub fn backoff_seconds(attempt: u32) -> u64 {
     2u64.saturating_pow(attempt).min(16)
 }
@@ -275,5 +359,35 @@ mod tests {
         assert_eq!(backoff_seconds(3), 8);
         assert_eq!(backoff_seconds(4), 16);
         assert_eq!(backoff_seconds(10), 16);
+    }
+
+    #[test]
+    fn resolves_relative_and_absolute_urls() {
+        assert_eq!(
+            resolve_request_url("https://amp-api.music.apple.com", "/v1/me/library/playlists"),
+            "https://amp-api.music.apple.com/v1/me/library/playlists"
+        );
+        assert_eq!(
+            resolve_request_url("https://amp-api.music.apple.com/", "v1/me/library/playlists?offset=100"),
+            "https://amp-api.music.apple.com/v1/me/library/playlists?offset=100"
+        );
+        assert_eq!(
+            resolve_request_url("https://amp-api.music.apple.com", "http://127.0.0.1:9999/tracks"),
+            "http://127.0.0.1:9999/tracks"
+        );
+    }
+
+    #[test]
+    fn deduplicates_percent_encoded_query_keys() {
+        let url = "https://amp-api.music.apple.com/v1/me/library/playlists/p.1/tracks?offset=100&include%5Blibrary-songs%5D=catalog&limit=50";
+        let filtered = filter_duplicate_query_params(
+            url,
+            &[
+                ("limit", "100"),
+                ("include[library-songs]", "catalog,artists,albums"),
+                ("include[songs]", "artists,albums"),
+            ],
+        );
+        assert_eq!(filtered, vec![("include[songs]", "artists,albums")]);
     }
 }

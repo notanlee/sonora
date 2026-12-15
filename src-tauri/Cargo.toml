@@ -1,6 +1,6 @@
 [package]
 name = "sonora"
-version = "0.1.0"
+version = "0.1.1"
 description = "Personal high-performance Apple Music desktop client for Windows 11"
 authors = ["Sonora"]
 edition = "2021"

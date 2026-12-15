@@ -20,14 +20,24 @@ function mergePlaylistPreservingTracks(
   incoming: AppleResource,
   existing?: AppleResource | null
 ): AppleResource {
-  if (incoming.relationships?.tracks || !existing?.relationships?.tracks) {
+  const incomingTracks = incoming.relationships?.tracks;
+  const existingTracks = existing?.relationships?.tracks;
+  if (!existingTracks) {
+    return incoming;
+  }
+  const shouldPreserveExisting =
+    !incomingTracks ||
+    (Boolean(incomingTracks.next) &&
+      !existingTracks.next &&
+      (existingTracks.data?.length ?? 0) > (incomingTracks.data?.length ?? 0));
+  if (!shouldPreserveExisting) {
     return incoming;
   }
   return {
     ...incoming,
     relationships: {
       ...(incoming.relationships || {}),
-      tracks: existing.relationships.tracks,
+      tracks: existingTracks,
     },
   };
 }
@@ -60,6 +70,7 @@ interface LibraryState {
   loadCached: () => Promise<void>;
   syncFromApple: () => Promise<void>;
   setActivePlaylist: (playlist: AppleResource | null) => void;
+  upsertLoadedPlaylist: (playlist: AppleResource) => void;
   addPlaylistLocally: (playlist: AppleResource) => void;
   createPlaylist: (input: CreatePlaylistInput) => Promise<AppleResource>;
   updatePlaylistDetails: (
@@ -153,6 +164,31 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   },
 
   setActivePlaylist: (playlist) => set({ activePlaylist: playlist }),
+
+  upsertLoadedPlaylist: (playlist) =>
+    set((s) => {
+      const existsInList = s.playlists.some((p) => p.id === playlist.id);
+      const isLibraryPlaylist =
+        playlist.type === "library-playlists" ||
+        playlist.id.startsWith("p.") ||
+        playlist.id.startsWith("local-pl-");
+
+      if (!existsInList && !isLibraryPlaylist) {
+        return {
+          activePlaylist:
+            s.activePlaylist?.id === playlist.id
+              ? mergePlaylistPreservingTracks(playlist, s.activePlaylist)
+              : s.activePlaylist,
+        };
+      }
+
+      const { nextList, merged } = upsertPlaylistInList(s.playlists, playlist);
+      return {
+        playlists: nextList,
+        activePlaylist:
+          s.activePlaylist?.id === playlist.id ? merged : s.activePlaylist,
+      };
+    }),
 
   addPlaylistLocally: (playlist) =>
     set((s) => ({

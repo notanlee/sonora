@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { SignIn, Sparkle } from "@phosphor-icons/react";
+import { SignIn } from "@phosphor-icons/react";
 import { api } from "../lib/tauri";
 import type { AppleResource } from "../types/apple";
 import { useAuthStore } from "../stores/authStore";
@@ -54,40 +54,32 @@ export function HomePage() {
   }, [status.isSignedIn]);
 
   return (
-    <div className="space-y-10 pb-28">
+    <div className="space-y-8 pb-28">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.06] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-600 dark:text-zinc-300">
-            <Sparkle weight="fill" className="h-3 w-3 text-accent" />
-            Listen Now
-          </span>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight">Home</h1>
-        </div>
+        <h1 className="font-display text-3xl font-bold tracking-tight">Home</h1>
       </div>
 
       {!status.isSignedIn && (
-        <div className="bezel-shell">
-          <div className="bezel-core flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6">
-            <div className="space-y-1">
-              <h2 className="font-display text-lg font-bold">
-                Connect Your Apple Music Subscription
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-xl">
-                Sign in with your Apple ID to unlock your personal Made For You mixes, Heavy
-                Rotation, Recently Played, full-track Widevine playback, and Library sync.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setLoginModalOpen(true)}
-              className="group flex shrink-0 items-center gap-3 rounded-full bg-accent px-5 py-2.5 text-xs font-semibold text-white shadow-lg transition-transform active:scale-[0.98]"
-            >
-              <span>Sign In Now</span>
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
-                <SignIn weight="light" className="h-3.5 w-3.5" />
-              </span>
-            </button>
+        <div className="rounded-2xl border border-black/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03] flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6">
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-bold">
+              Connect Your Apple Music Subscription
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-xl">
+              Sign in with your Apple ID to unlock your personal Made For You mixes, Heavy
+              Rotation, Recently Played, full-track Widevine playback, and Library sync.
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => setLoginModalOpen(true)}
+            className="group flex shrink-0 items-center gap-3 rounded-full bg-accent px-5 py-2.5 text-xs font-semibold text-white shadow-lg transition-transform active:scale-[0.98]"
+          >
+            <span>Sign In Now</span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
+              <SignIn weight="light" className="h-3.5 w-3.5" />
+            </span>
+          </button>
         </div>
       )}
 

@@ -88,22 +88,20 @@ export function LibraryPage() {
 
   if (!status.isSignedIn && tracks.length === 0) {
     return (
-      <div className="bezel-shell max-w-xl mx-auto mt-16">
-        <div className="bezel-core p-8 text-center space-y-4">
-          <h1 className="font-display text-2xl font-bold">Your Library</h1>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Sign in with your Apple ID to sync your songs, albums, artists, and playlists into
-            Sonora’s high-speed local SQLite cache.
-          </p>
-          <button
-            type="button"
-            onClick={() => setLoginModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 text-xs font-semibold text-white"
-          >
-            <SignIn weight="light" className="h-4 w-4" />
-            <span>Sign In with Apple ID</span>
-          </button>
-        </div>
+      <div className="max-w-xl mx-auto mt-16 rounded-2xl border border-black/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03] p-8 text-center space-y-4">
+        <h1 className="font-display text-2xl font-bold">Your Library</h1>
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          Sign in with your Apple ID to sync your songs, albums, artists, and playlists into
+          Sonora’s high-speed local SQLite cache.
+        </p>
+        <button
+          type="button"
+          onClick={() => setLoginModalOpen(true)}
+          className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-2.5 text-xs font-semibold text-white"
+        >
+          <SignIn weight="light" className="h-4 w-4" />
+          <span>Sign In with Apple ID</span>
+        </button>
       </div>
     );
   }
@@ -244,12 +242,10 @@ export function LibraryPage() {
                 setFilterText(genre);
                 navigate("/library/songs");
               }}
-              className="bezel-shell text-left"
+              className="rounded-2xl border border-black/[0.07] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03] p-4 text-left transition-colors hover:bg-white/90 dark:hover:bg-white/[0.06] hover:border-black/15 dark:hover:border-white/15"
             >
-              <div className="bezel-core p-4">
-                <p className="font-display text-sm font-bold">{genre}</p>
-                <p className="text-xs text-zinc-500">{count} tracks</p>
-              </div>
+              <p className="font-display text-sm font-bold">{genre}</p>
+              <p className="text-xs text-zinc-500">{count} tracks</p>
             </button>
           ))}
         </div>

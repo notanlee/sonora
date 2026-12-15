@@ -38,7 +38,7 @@ export function Sidebar() {
 
   return (
     <aside className="relative z-10 flex w-[var(--sidebar-width)] shrink-0 flex-col border-r border-black/5 dark:border-white/[0.07] bg-white/85 dark:bg-zinc-950/85 backdrop-blur-2xl transition-[width] duration-200">
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
         {/* Discover */}
         <section>
           <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
@@ -172,7 +172,6 @@ export function Sidebar() {
                     to={`/playlist/${encodeURIComponent(pl.id)}?lib=1`}
                     className={(args) => `${navLinkClass(args)} flex-1 min-w-0`}
                   >
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400 dark:bg-zinc-600" />
                     <span className="truncate">{pl.attributes.name || "Untitled"}</span>
                   </NavLink>
                   <button

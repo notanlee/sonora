@@ -7,16 +7,16 @@ import { ResourceCard } from "../components/ResourceCard";
 import { TrackTable } from "../components/TrackTable";
 
 const BROWSE_CATEGORIES = [
-  { label: "Pop", gradient: "from-rose-500 to-pink-600" },
-  { label: "Hip-Hop / Rap", gradient: "from-amber-500 to-orange-600" },
-  { label: "V-Pop", gradient: "from-red-500 to-rose-700" },
-  { label: "R&B / Soul", gradient: "from-violet-500 to-purple-700" },
-  { label: "Indie", gradient: "from-emerald-500 to-teal-700" },
-  { label: "Electronic", gradient: "from-sky-500 to-blue-700" },
-  { label: "Chill", gradient: "from-cyan-500 to-indigo-600" },
-  { label: "K-Pop", gradient: "from-fuchsia-500 to-pink-700" },
-  { label: "Lo-Fi", gradient: "from-slate-600 to-zinc-800" },
-  { label: "Rock", gradient: "from-red-600 to-zinc-900" },
+  "Pop",
+  "Hip-Hop / Rap",
+  "V-Pop",
+  "R&B / Soul",
+  "Indie",
+  "Electronic",
+  "Chill",
+  "K-Pop",
+  "Lo-Fi",
+  "Rock",
 ];
 
 export function SearchPage() {
@@ -192,27 +192,25 @@ export function SearchPage() {
         </section>
       )}
 
-      {/* Browse Category Grid when idle */}
+      {/* Browse Category Chips when idle */}
       {Object.keys(results).length === 0 && !loading && (
         <section className="space-y-3">
           <h2 className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
             Browse Categories
           </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-            {BROWSE_CATEGORIES.map((cat) => (
+          <div className="flex flex-wrap gap-2">
+            {BROWSE_CATEGORIES.map((category) => (
               <button
-                key={cat.label}
+                key={category}
                 type="button"
                 onClick={() => {
                   setScope("catalog");
-                  setQuery(cat.label);
-                  executeSearch(cat.label, "catalog");
+                  setQuery(category);
+                  executeSearch(category, "catalog");
                 }}
-                className={`group relative h-24 overflow-hidden rounded-2xl bg-gradient-to-br ${cat.gradient} p-4 text-left text-white shadow-md transition-transform duration-300 ease-spring hover:-translate-y-0.5 active:scale-[0.98]`}
+                className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white/70 dark:bg-white/[0.03] px-4 py-2 text-xs font-semibold text-zinc-800 dark:text-zinc-200 transition-colors hover:border-accent/50 hover:bg-accent/[0.07] hover:text-accent active:scale-[0.98]"
               >
-                <span className="font-display text-sm font-bold tracking-tight">
-                  {cat.label}
-                </span>
+                {category}
               </button>
             ))}
           </div>

@@ -120,26 +120,10 @@ export function FloatingPlayerBar() {
       }`}
     >
       <div
-        style={
-          isDocked
-            ? {
-                borderRadius: 0,
-                borderLeftWidth: 0,
-                borderRightWidth: 0,
-                borderBottomWidth: 0,
-              }
-            : undefined
-        }
-        className={`bezel-shell pointer-events-auto w-full shadow-2xl ${
-          isDocked ? "rounded-none border-t border-x-0 border-b-0" : "max-w-5xl"
+        className={`pointer-events-auto flex w-full flex-col gap-1.5 border border-black/[0.08] dark:border-white/[0.09] bg-white/85 dark:bg-zinc-950/85 px-4 py-2.5 backdrop-blur-2xl shadow-2xl ${
+          isDocked ? "rounded-none border-t border-x-0 border-b-0" : "max-w-5xl rounded-2xl"
         }`}
       >
-        <div
-          style={isDocked ? { borderRadius: 0 } : undefined}
-          className={`bezel-core flex flex-col gap-1.5 px-4 py-2.5 backdrop-blur-2xl ${
-            isDocked ? "rounded-none" : ""
-          }`}
-        >
           {/* Interactive Scrub Bar with Hover Timestamp + Thumb */}
           <div
             ref={scrubRef}
@@ -216,7 +200,7 @@ export function FloatingPlayerBar() {
                     {currentTrack ? currentTrack.title : "Ready to Play"}
                   </button>
                   {badge && (
-                    <span className="shrink-0 rounded-md border border-black/10 dark:border-white/15 px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                    <span className="shrink-0 rounded border border-black/[0.08] dark:border-white/[0.1] bg-black/[0.03] dark:bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       {badge}
                     </span>
                   )}
@@ -253,7 +237,7 @@ export function FloatingPlayerBar() {
             </div>
 
             {/* Center Transport Controls */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 aria-label="Toggle shuffle"
@@ -261,7 +245,7 @@ export function FloatingPlayerBar() {
                 className={`rounded-lg p-2 transition-colors ${
                   shuffle
                     ? "text-accent bg-accent/10"
-                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                    : "text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white"
                 }`}
               >
                 <Shuffle weight="light" className="h-4 w-4" />
@@ -269,21 +253,21 @@ export function FloatingPlayerBar() {
 
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.88 }}
+                whileTap={{ scale: 0.92 }}
                 aria-label="Previous track"
                 onClick={() => previous()}
-                className="rounded-lg p-2 text-zinc-700 dark:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/10"
+                className="rounded-lg p-2 text-zinc-700 dark:text-zinc-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors"
               >
                 <SkipBack weight="fill" className="h-4 w-4" />
               </motion.button>
 
               <motion.button
                 type="button"
-                whileHover={{ scale: 1.07 }}
-                whileTap={{ scale: 0.92 }}
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.94 }}
                 aria-label={isPlaying ? "Pause" : "Play"}
                 onClick={() => togglePlayPause()}
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-md"
+                className="mx-0.5 flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 shadow-sm transition-colors"
               >
                 {isPlaying ? (
                   <Pause weight="fill" className="h-4 w-4" />
@@ -294,10 +278,10 @@ export function FloatingPlayerBar() {
 
               <motion.button
                 type="button"
-                whileTap={{ scale: 0.88 }}
+                whileTap={{ scale: 0.92 }}
                 aria-label="Next track"
                 onClick={() => next()}
-                className="rounded-lg p-2 text-zinc-700 dark:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/10"
+                className="rounded-lg p-2 text-zinc-700 dark:text-zinc-200 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors"
               >
                 <SkipForward weight="fill" className="h-4 w-4" />
               </motion.button>
@@ -309,7 +293,7 @@ export function FloatingPlayerBar() {
                 className={`rounded-lg p-2 transition-colors ${
                   repeat !== "off"
                     ? "text-accent bg-accent/10"
-                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                    : "text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white"
                 }`}
               >
                 {repeat === "one" ? (
@@ -327,7 +311,7 @@ export function FloatingPlayerBar() {
                 className={`rounded-lg p-2 transition-colors ${
                   autoplay
                     ? "text-accent bg-accent/10"
-                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                    : "text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white"
                 }`}
               >
                 <InfinityIcon weight="light" className="h-4 w-4" />
@@ -335,13 +319,13 @@ export function FloatingPlayerBar() {
             </div>
 
             {/* Right Utility & Volume */}
-            <div className="flex flex-1 items-center justify-end gap-1.5">
+            <div className="flex flex-1 items-center justify-end gap-1">
               <button
                 type="button"
                 aria-label="Equalizer and Audio Output"
                 title="Equalizer & Audio Output"
                 onClick={() => setEqOpen(true)}
-                className="rounded-lg p-2 text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white"
+                className="rounded-lg p-2 text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white transition-colors"
               >
                 <Faders weight="light" className="h-4 w-4" />
               </button>
@@ -354,7 +338,7 @@ export function FloatingPlayerBar() {
                 className={`rounded-lg p-2 transition-colors ${
                   isLyricsOpen
                     ? "text-accent bg-accent/10"
-                    : "text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white"
+                    : "text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white"
                 }`}
               >
                 <Microphone weight="light" className="h-4 w-4" />
@@ -368,18 +352,20 @@ export function FloatingPlayerBar() {
                 className={`rounded-lg p-2 transition-colors ${
                   isQueueOpen
                     ? "text-accent bg-accent/10"
-                    : "text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white"
+                    : "text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white"
                 }`}
               >
                 <Queue weight="light" className="h-4 w-4" />
               </button>
+
+              <span aria-hidden="true" className="mx-1 h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
 
               <button
                 type="button"
                 aria-label="Cinema Mode"
                 title="Fullscreen Cinema Mode"
                 onClick={() => setCinemaOpen(true)}
-                className="rounded-lg p-2 text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white"
+                className="rounded-lg p-2 text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white transition-colors"
               >
                 <ArrowsOutSimple weight="light" className="h-4 w-4" />
               </button>
@@ -389,17 +375,19 @@ export function FloatingPlayerBar() {
                 aria-label="Mini-Player"
                 title="Mini-Player"
                 onClick={() => api.toggleMiniPlayer().catch(() => {})}
-                className="rounded-lg p-2 text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white"
+                className="rounded-lg p-2 text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white transition-colors"
               >
                 <PictureInPicture weight="light" className="h-4 w-4" />
               </button>
 
-              <div className="ml-1 flex items-center gap-1.5">
+              <span aria-hidden="true" className="mx-1 h-4 w-px bg-black/[0.08] dark:bg-white/[0.1]" />
+
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   aria-label={isMuted ? "Unmute" : "Mute"}
                   onClick={toggleMute}
-                  className="rounded-lg p-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
+                  className="rounded-lg p-1.5 text-zinc-500 hover:bg-black/[0.05] dark:hover:bg-white/[0.08] hover:text-zinc-900 dark:hover:text-white transition-colors"
                 >
                   {isMuted || volume === 0 ? (
                     <SpeakerSlash weight="light" className="h-4 w-4" />
@@ -420,7 +408,6 @@ export function FloatingPlayerBar() {
               </div>
             </div>
           </div>
-        </div>
       </div>
     </div>
   );

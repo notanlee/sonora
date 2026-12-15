@@ -137,18 +137,60 @@ fn build_local_playlist_resource(
     }
 }
 
+fn is_cached_playlist_complete(
+    cached: &Resource,
+    playlist_id: &str,
+    has_user_token: bool,
+) -> bool {
+    if playlist_id.starts_with("local-pl-") {
+        return true;
+    }
+    let Some(tracks) = cached.relationships.get("tracks") else {
+        return false;
+    };
+    if tracks
+        .next
+        .as_deref()
+        .is_some_and(|s| !s.trim().is_empty())
+    {
+        return false;
+    }
+    let total_exceeds = tracks
+        .meta
+        .get("total")
+        .and_then(|v| v.as_u64())
+        .is_some_and(|t| (t as usize) > tracks.data.len());
+    if total_exceeds {
+        return false;
+    }
+    if has_user_token && tracks.data.len() == 100 {
+        return false;
+    }
+    true
+}
+
 async fn load_or_fetch_playlist_base(
     state: &AppState,
     playlist_id: &str,
 ) -> AppResult<Resource> {
-    if let Some(cached) = state.db.get_library_resource("playlists", playlist_id)? {
-        return Ok(cached);
+    let cached = state.db.get_library_resource("playlists", playlist_id)?;
+    let has_user_token = state.api.has_user_token();
+    if let Some(ref pl) = cached {
+        if is_cached_playlist_complete(pl, playlist_id, has_user_token) {
+            return Ok(pl.clone());
+        }
     }
-    if !playlist_id.starts_with("local-pl-") && state.api.has_user_token() {
-        if let Ok(fetched) = library::get_library_playlist_details(&state.api, playlist_id).await {
+    if !playlist_id.starts_with("local-pl-") && has_user_token {
+        if let Ok(mut fetched) = library::get_library_playlist_details(&state.api, playlist_id).await {
+            if let Some(tracks_rel) = fetched.relationships.get_mut("tracks") {
+                tracks_rel.next = None;
+            }
             let _ = state.db.upsert_library_resource("playlists", &fetched);
             return Ok(fetched);
         }
+    }
+    if let Some(pl) = cached {
+        return Ok(pl);
     }
     Ok(build_local_playlist_resource(
         playlist_id,
@@ -322,13 +364,12 @@ pub async fn get_artist_details(
     }
 }
 
-#[tauri::command]
-pub async fn get_playlist_details(
-    state: State<'_, AppState>,
-    id: String,
+pub(crate) async fn get_playlist_details_inner(
+    state: &AppState,
+    id: &str,
     is_library: bool,
 ) -> AppResult<Resource> {
-    if let Some(cust) = state.db.get_playlist_customization(&id)? {
+    if let Some(cust) = state.db.get_playlist_customization(id)? {
         if cust.is_deleted {
             return Err(AppError::Api {
                 status: 404,
@@ -338,7 +379,7 @@ pub async fn get_playlist_details(
         if cust.is_local_only || id.starts_with("local-pl-") {
             let local_pl = state
                 .db
-                .get_library_resource("playlists", &id)?
+                .get_library_resource("playlists", id)?
                 .ok_or_else(|| AppError::Api {
                     status: 404,
                     message: format!("Local playlist '{id}' not found"),
@@ -354,7 +395,7 @@ pub async fn get_playlist_details(
     } else if id.starts_with("local-pl-") {
         let local_pl = state
             .db
-            .get_library_resource("playlists", &id)?
+            .get_library_resource("playlists", id)?
             .ok_or_else(|| AppError::Api {
                 status: 404,
                 message: format!("Local playlist '{id}' not found"),
@@ -369,21 +410,24 @@ pub async fn get_playlist_details(
     }
 
     if is_library || id.starts_with("p.") {
-        match library::get_library_playlist_details(&state.api, &id).await {
-            Ok(pl) => {
+        match library::get_library_playlist_details(&state.api, id).await {
+            Ok(mut pl) => {
+                if let Some(tracks_rel) = pl.relationships.get_mut("tracks") {
+                    tracks_rel.next = None;
+                }
                 let cloud_track_count = pl
                     .relationships
                     .get("tracks")
                     .map(|r| r.data.len())
                     .unwrap_or(0);
                 if cloud_track_count > 100 {
-                    if let Some(cust) = state.db.get_playlist_customization(&id)? {
+                    if let Some(cust) = state.db.get_playlist_customization(id)? {
                         if let Some(ref tracks_json) = cust.tracks_override_json {
                             if let Ok(local_tracks) =
                                 serde_json::from_str::<Vec<Resource>>(tracks_json)
                             {
                                 if local_tracks.len() <= 100 {
-                                    let _ = state.db.clear_playlist_tracks_override(&id);
+                                    let _ = state.db.clear_playlist_tracks_override(id);
                                 }
                             }
                         }
@@ -399,7 +443,7 @@ pub async fn get_playlist_details(
                     })
             }
             Err(err) if library::is_api_unsupported_or_offline(&err) => {
-                if let Some(cached) = state.db.get_library_resource("playlists", &id)? {
+                if let Some(cached) = state.db.get_library_resource("playlists", id)? {
                     state
                         .db
                         .apply_playlist_overlays(cached)?
@@ -414,8 +458,17 @@ pub async fn get_playlist_details(
             Err(err) => Err(err),
         }
     } else {
-        catalog::get_playlist_details(&state.api, &id).await
+        catalog::get_playlist_details(&state.api, id).await
     }
+}
+
+#[tauri::command]
+pub async fn get_playlist_details(
+    state: State<'_, AppState>,
+    id: String,
+    is_library: bool,
+) -> AppResult<Resource> {
+    get_playlist_details_inner(&state, &id, is_library).await
 }
 
 #[tauri::command]
@@ -1163,4 +1216,235 @@ pub async fn fetch_track_lyrics(
         lines: Vec::new(),
         plain_text: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::client::AppleMusicClient;
+    use crate::auth::jwt_extractor::TokenManager;
+    use crate::cache::db::CacheDb;
+    use crate::native::discord::DiscordRpcManager;
+    use serde_json::{json, Value};
+    use std::sync::RwLock;
+
+    fn make_song_resource(idx: usize) -> Resource {
+        let mut attrs = HashMap::new();
+        attrs.insert("name".into(), json!(format!("Song {idx}")));
+        attrs.insert("artistName".into(), json!("Artist"));
+        attrs.insert("albumName".into(), json!("Album"));
+        attrs.insert("durationInMillis".into(), json!(180_000));
+        Resource {
+            id: format!("i.song-{idx}"),
+            resource_type: "library-songs".into(),
+            href: None,
+            attributes: attrs,
+            relationships: HashMap::new(),
+            views: HashMap::new(),
+            meta: HashMap::new(),
+        }
+    }
+
+    fn make_song_json(idx: usize) -> Value {
+        json!({
+            "id": format!("i.song-{idx}"),
+            "type": "library-songs",
+            "attributes": {
+                "name": format!("Song {idx}"),
+                "artistName": "Artist",
+                "albumName": "Album",
+                "durationInMillis": 180_000
+            }
+        })
+    }
+
+    async fn spawn_mock_playlist_server(playlist_id: &'static str, total: usize) -> String {
+        use axum::{extract::Query, routing::get, Json, Router};
+        let tracks_route = format!("/v1/me/library/playlists/{playlist_id}/tracks");
+        let pl_route = format!("/v1/me/library/playlists/{playlist_id}");
+
+        let app = Router::new()
+            .route(
+                &tracks_route,
+                get(move |Query(params): Query<HashMap<String, String>>| async move {
+                    let offset: usize = params
+                        .get("offset")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(0);
+                    let end = (offset + 100).min(total);
+                    let data: Vec<Value> = (offset..end).map(make_song_json).collect();
+                    let next = if end < total {
+                        Some(format!("?offset={end}"))
+                    } else {
+                        None
+                    };
+                    Json(json!({ "data": data, "next": next }))
+                }),
+            )
+            .route(
+                &pl_route,
+                get(move || async move {
+                    let end = 100.min(total);
+                    let data: Vec<Value> = (0..end).map(make_song_json).collect();
+                    let next = if end < total {
+                        Some(format!("?offset={end}"))
+                    } else {
+                        None
+                    };
+                    Json(json!({
+                        "data": [{
+                            "id": playlist_id,
+                            "type": "library-playlists",
+                            "attributes": { "name": "Cloud 250 Mix" },
+                            "relationships": {
+                                "tracks": {
+                                    "data": data,
+                                    "next": next,
+                                    "meta": { "total": total }
+                                }
+                            }
+                        }]
+                    }))
+                }),
+            );
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind listener");
+        let addr = listener.local_addr().expect("local addr");
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("serve mock api");
+        });
+        format!("http://{addr}")
+    }
+
+    fn make_test_state(base_url: &str, user_token: Option<String>) -> AppState {
+        let http = reqwest::Client::new();
+        let tokens = TokenManager::new(http.clone());
+        let api = AppleMusicClient::new_with_base_url_and_tokens(
+            http.clone(),
+            tokens.clone(),
+            base_url,
+            "test-dev-token",
+            user_token,
+        );
+        let db = CacheDb::open_in_memory().expect("in-memory db");
+        AppState {
+            http,
+            tokens,
+            api,
+            db,
+            smtc: RwLock::new(None),
+            discord: DiscordRpcManager::default(),
+            proxy_port: RwLock::new(None),
+        }
+    }
+
+    #[tokio::test]
+    async fn load_or_fetch_playlist_base_refetches_summary_and_legacy_100_track_playlists() {
+        let base_url = spawn_mock_playlist_server("p.base250", 250).await;
+        let state = make_test_state(&base_url, Some("user-tok".into()));
+
+        // 1. Cached summary playlist without tracks
+        let mut attrs = HashMap::new();
+        attrs.insert("name".into(), json!("Summary Mix"));
+        let summary = Resource {
+            id: "p.base250".into(),
+            resource_type: "library-playlists".into(),
+            href: None,
+            attributes: attrs.clone(),
+            relationships: HashMap::new(),
+            views: HashMap::new(),
+            meta: HashMap::new(),
+        };
+        state
+            .db
+            .upsert_library_resource("playlists", &summary)
+            .unwrap();
+
+        let loaded_from_summary = load_or_fetch_playlist_base(&state, "p.base250")
+            .await
+            .expect("refetch from summary");
+        assert_eq!(loaded_from_summary.relationships["tracks"].data.len(), 250);
+
+        // 2. Cached legacy truncated 100-track playlist with next=None
+        let tracks_100: Vec<Resource> = (0..100).map(make_song_resource).collect();
+        let mut rels = HashMap::new();
+        rels.insert(
+            "tracks".into(),
+            Relationship {
+                href: None,
+                next: None,
+                data: tracks_100,
+                attributes: HashMap::new(),
+                meta: HashMap::new(),
+            },
+        );
+        let legacy_100 = Resource {
+            id: "p.base250".into(),
+            resource_type: "library-playlists".into(),
+            href: None,
+            attributes: attrs,
+            relationships: rels,
+            views: HashMap::new(),
+            meta: HashMap::new(),
+        };
+        state
+            .db
+            .upsert_library_resource("playlists", &legacy_100)
+            .unwrap();
+
+        let loaded_from_legacy = load_or_fetch_playlist_base(&state, "p.base250")
+            .await
+            .expect("refetch legacy 100-track cache");
+        assert_eq!(loaded_from_legacy.relationships["tracks"].data.len(), 250);
+
+        let persisted = state
+            .db
+            .get_library_resource("playlists", "p.base250")
+            .unwrap()
+            .unwrap();
+        assert_eq!(persisted.relationships["tracks"].data.len(), 250);
+    }
+
+    #[tokio::test]
+    async fn get_playlist_details_inner_persists_250_tracks_and_clears_stale_100_override() {
+        let base_url = spawn_mock_playlist_server("p.details250", 250).await;
+        let state = make_test_state(&base_url, Some("user-tok".into()));
+
+        let stale_100: Vec<Resource> = (0..100).map(make_song_resource).collect();
+        state
+            .db
+            .upsert_playlist_customization(&PlaylistCustomization {
+                playlist_id: "p.details250".into(),
+                is_local_only: false,
+                is_deleted: false,
+                custom_name: None,
+                custom_description: None,
+                custom_artwork_data_url: None,
+                tracks_override_json: Some(serde_json::to_string(&stale_100).unwrap()),
+                updated_at: 100,
+            })
+            .unwrap();
+
+        let pl = get_playlist_details_inner(&state, "p.details250", true)
+            .await
+            .expect("get_playlist_details_inner succeeds");
+        assert_eq!(pl.relationships["tracks"].data.len(), 250);
+        assert!(pl.relationships["tracks"].next.is_none());
+        assert!(
+            state
+                .db
+                .get_playlist_customization("p.details250")
+                .unwrap()
+                .is_none(),
+            "stale <=100 tracks override should be cleared"
+        );
+        let cached = state
+            .db
+            .get_library_resource("playlists", "p.details250")
+            .unwrap()
+            .unwrap();
+        assert_eq!(cached.relationships["tracks"].data.len(), 250);
+    }
 }

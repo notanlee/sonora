@@ -9,9 +9,8 @@ import {
   Square,
   Copy,
   X,
-  PictureInPicture,
 } from "@phosphor-icons/react";
-import { api } from "../lib/tauri";
+import { SonoraLogo } from "./SonoraLogo";
 
 export function Titlebar() {
   const navigate = useNavigate();
@@ -47,9 +46,7 @@ export function Titlebar() {
       {/* Left: Brand & Back/Forward */}
       <div className="flex items-center gap-2" data-tauri-drag-region>
         <div className="flex items-center gap-2 pl-2 pr-3" data-tauri-drag-region>
-          <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-accent text-[11px] font-bold text-white shadow-sm">
-            S
-          </span>
+          <SonoraLogo className="h-5 w-5 shrink-0" />
           <span className="font-display text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
             Sonora
           </span>
@@ -90,18 +87,8 @@ export function Titlebar() {
         </div>
       </form>
 
-      {/* Right: Mini-player + Native Win11 Controls */}
+      {/* Right: Native Win11 Controls */}
       <div className="flex items-center gap-1">
-        <button
-          type="button"
-          aria-label="Toggle Mini-Player"
-          title="Toggle Mini-Player"
-          onClick={() => api.toggleMiniPlayer().catch(() => {})}
-          className="mr-1 flex h-8 w-8 items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-black/5 dark:hover:bg-white/10 hover:text-zinc-900 dark:hover:text-white transition-colors"
-        >
-          <PictureInPicture weight="light" className="h-4 w-4" />
-        </button>
-
         <button
           type="button"
           aria-label="Minimize window"

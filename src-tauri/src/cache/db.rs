@@ -1149,4 +1149,63 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&temp_dir);
     }
+
+    #[test]
+    fn playlist_cache_and_overlays_preserve_over_100_tracks() {
+        let db = CacheDb::open_in_memory().expect("in-memory sqlite");
+        let tracks_250: Vec<Resource> = (0..250)
+            .map(|i| {
+                mock_song(
+                    &format!("i.s-{i}"),
+                    &format!("Song {i}"),
+                    "Artist",
+                    "Album",
+                )
+            })
+            .collect();
+        let full_pl = mock_playlist("p.250", "Big Playlist", Some(tracks_250.clone()));
+        db.upsert_library_resource("playlists", &full_pl)
+            .expect("upsert 250-track playlist");
+
+        // Summary sync without tracks must preserve all 250 cached tracks
+        let summary_pl = mock_playlist("p.250", "Big Playlist Renamed", None);
+        db.replace_synced_playlists(&[summary_pl])
+            .expect("replace_synced_playlists");
+
+        let after_sync = db
+            .get_library_resource("playlists", "p.250")
+            .expect("get cached")
+            .expect("playlist exists");
+        assert_eq!(after_sync.relationships["tracks"].data.len(), 250);
+        assert_eq!(after_sync.relationships["tracks"].data[249].id, "i.s-249");
+
+        // Overlays with 260-track override also preserve >100 tracks
+        let mut tracks_260 = tracks_250;
+        for i in 250..260 {
+            tracks_260.push(mock_song(
+                &format!("i.s-{i}"),
+                &format!("Song {i}"),
+                "Artist",
+                "Album",
+            ));
+        }
+        db.upsert_playlist_customization(&PlaylistCustomization {
+            playlist_id: "p.250".into(),
+            is_local_only: false,
+            is_deleted: false,
+            custom_name: Some("Big Playlist Custom".into()),
+            custom_description: None,
+            custom_artwork_data_url: None,
+            tracks_override_json: Some(serde_json::to_string(&tracks_260).unwrap()),
+            updated_at: 2000,
+        })
+        .expect("upsert customization");
+
+        let overlaid = db
+            .apply_playlist_overlays(after_sync)
+            .expect("apply overlays")
+            .expect("not deleted");
+        assert_eq!(overlaid.relationships["tracks"].data.len(), 260);
+        assert_eq!(overlaid.relationships["tracks"].data[259].id, "i.s-259");
+    }
 }

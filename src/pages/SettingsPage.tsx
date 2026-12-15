@@ -290,16 +290,10 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-4xl flex flex-col pb-28" style={sectionSpacingStyle}>
-      <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
-          Preferences, Appearance & Diagnostics
-        </p>
-        <h1 className="font-display text-3xl font-bold tracking-tight">Settings</h1>
-      </div>
+      <h1 className="font-display text-3xl font-bold tracking-tight">Settings</h1>
 
       {/* Account & Diagnostics */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-4">
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-4">
           <div className="flex items-center gap-2.5">
             <ShieldCheck weight="light" className="h-5 w-5 text-accent" />
             <h2 className="font-display text-lg font-bold">Account, JWT & Widevine DRM</h2>
@@ -363,12 +357,10 @@ export function SettingsPage() {
               </button>
             )}
           </div>
-        </div>
       </section>
 
       {/* Theme, Accent & Layout Customization */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-5">
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-5">
           <div className="flex items-center gap-2.5">
             <Palette weight="light" className="h-5 w-5 text-accent" />
             <h2 className="font-display text-lg font-bold">Theme, Windows Vibrancy & Layout</h2>
@@ -455,13 +447,13 @@ export function SettingsPage() {
           <div className="space-y-3 border-t border-black/5 dark:border-white/10 pt-4">
             <ToggleSwitch
               label="Animated Album Artwork (HLS)"
-              description="Play looping Apple Music editorial motion artwork on albums and artists."
+              description="Looping editorial motion artwork on albums and artists."
               checked={settings.animatedArtwork}
               onChange={(checked) => void updateSettings({ animatedArtwork: checked })}
             />
             <ToggleSwitch
               label="Ambient Mesh Background"
-              description="Render adaptive album-palette mesh gradients behind the interface."
+              description="Adaptive album-palette gradients behind the interface."
               checked={settings.ambientBackground}
               onChange={(checked) => void updateSettings({ ambientBackground: checked })}
             />
@@ -471,7 +463,7 @@ export function SettingsPage() {
             <div>
               <p className="text-sm font-medium">Player Bar Layout</p>
               <p className="text-xs text-zinc-500">
-                Choose between Sonora&apos;s floating glass pill or a full-width docked bar.
+                Choose floating pill or edge-to-edge docked transport bar.
               </p>
             </div>
             <div
@@ -484,12 +476,12 @@ export function SettingsPage() {
                   {
                     value: "floating",
                     title: "Floating Pill",
-                    description: "Elevated double-bezel dock centered at the bottom.",
+                    description: "Elevated pill dock centered at the bottom.",
                   },
                   {
                     value: "docked",
                     title: "Docked Bar",
-                    description: "Flush edge-to-edge transport bar anchored to the bottom.",
+                    description: "Flush edge-to-edge bar anchored to the bottom.",
                   },
                 ] as const
               ).map((opt) => (
@@ -506,19 +498,17 @@ export function SettingsPage() {
               ))}
             </div>
           </div>
-        </div>
       </section>
 
-      {/* Text Readability (Discord Screenshot 1) */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-5">
+      {/* Text Readability */}
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <TextAa weight="light" className="h-5 w-5 text-accent" />
               <div>
                 <h2 className="font-display text-lg font-bold">Text Readability</h2>
                 <p className="text-xs text-zinc-500">
-                  Adjust the base font size across Sonora&apos;s interface.
+                  Adjust base font size across the interface.
                 </p>
               </div>
             </div>
@@ -596,18 +586,16 @@ export function SettingsPage() {
               </p>
             </div>
           </div>
-        </div>
       </section>
 
-      {/* Visual Density (Discord Screenshot 2) */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-5">
+      {/* Visual Density */}
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-5">
           <div className="flex items-center gap-2.5">
             <Rows weight="light" className="h-5 w-5 text-accent" />
             <div>
               <h2 className="font-display text-lg font-bold">Visual Density</h2>
               <p className="text-xs text-zinc-500">
-                Control UI padding, sidebar width, and track list spacing.
+                Control UI padding, sidebar width, and track spacing.
               </p>
             </div>
           </div>
@@ -616,7 +604,7 @@ export function SettingsPage() {
             <div>
               <p className="text-sm font-medium">UI Density</p>
               <p className="text-xs text-zinc-500">
-                Adjust the space between sidebar items, cards, and page sections.
+                Space between sidebar items, cards, and sections.
               </p>
             </div>
             <div
@@ -647,7 +635,7 @@ export function SettingsPage() {
             <div>
               <p className="text-sm font-medium">Track List Display</p>
               <p className="text-xs text-zinc-500">
-                Change the appearance and row height of songs in playlists and albums.
+                Row height for songs in playlists and albums.
               </p>
             </div>
             <div
@@ -660,12 +648,12 @@ export function SettingsPage() {
                   {
                     value: "default",
                     title: "Default",
-                    description: "Standard 56px rows with full artwork & spacing.",
+                    description: "Standard 56px rows with artwork.",
                   },
                   {
                     value: "compact",
                     title: "Compact",
-                    description: "Dense 42px rows to fit more tracks on screen.",
+                    description: "Dense 42px rows to fit more tracks.",
                   },
                 ] as const
               ).map((opt) => (
@@ -680,25 +668,19 @@ export function SettingsPage() {
               ))}
             </div>
           </div>
-        </div>
       </section>
 
-      {/* Zoom Level (Discord Screenshot 3 Top) */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-4">
+      {/* Zoom Level */}
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <MagnifyingGlassPlus weight="light" className="h-5 w-5 text-accent" />
               <div>
                 <h2 className="font-display text-lg font-bold">Zoom Level</h2>
                 <p className="text-xs text-zinc-500">
-                  Adjust the size of the interface. You can also change this with{" "}
+                  Scale the interface with{" "}
                   <kbd className="rounded bg-black/10 dark:bg-white/10 px-1.5 py-0.5 font-mono text-[11px]">
-                    Ctrl
-                  </kbd>{" "}
-                  +{" "}
-                  <kbd className="rounded bg-black/10 dark:bg-white/10 px-1.5 py-0.5 font-mono text-[11px]">
-                    +/-
+                    Ctrl +/-
                   </kbd>{" "}
                   or{" "}
                   <kbd className="rounded bg-black/10 dark:bg-white/10 px-1.5 py-0.5 font-mono text-[11px]">
@@ -755,12 +737,10 @@ export function SettingsPage() {
               className="w-full accent-accent cursor-pointer"
             />
           </div>
-        </div>
       </section>
 
-      {/* Color & Contrast + HDR (Discord Screenshots 3 Bottom & 4) */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-5">
+      {/* Color & Contrast + HDR */}
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-5">
           <div className="flex items-center gap-2.5">
             <CircleHalf weight="light" className="h-5 w-5 text-accent" />
             <h2 className="font-display text-lg font-bold">Color &amp; Contrast</h2>
@@ -771,8 +751,7 @@ export function SettingsPage() {
               <div>
                 <p className="text-sm font-medium">Saturation</p>
                 <p className="text-xs text-zinc-500">
-                  Reduce the saturation of UI chrome colors for color sensitivities. Album artwork
-                  and videos stay vibrant unless custom color saturation is enabled below.
+                  Adjust UI chrome color saturation while keeping artwork vibrant.
                 </p>
               </div>
               <span className="font-mono text-xs font-semibold text-accent shrink-0 ml-3">
@@ -812,19 +791,19 @@ export function SettingsPage() {
           <div className="space-y-3 border-t border-black/5 dark:border-white/10 pt-4">
             <ToggleSwitch
               label="Apply saturation setting to custom colors"
-              description="Apply the saturation setting above to your custom accent color. Media artwork stays vibrant when off."
+              description="Also apply saturation to your custom accent color."
               checked={settings.saturationCustomColors}
               onChange={(checked) => void updateSettings({ saturationCustomColors: checked })}
             />
             <ToggleSwitch
               label="Enable High Contrast Mode"
-              description="Enhance visibility with bolder borders, crisp focus rings, and sharper contrast."
+              description="Bolder borders, focus rings, and sharper contrast."
               checked={settings.highContrast}
               onChange={(checked) => void updateSettings({ highContrast: checked })}
             />
             <ToggleSwitch
               label="Sync contrast settings"
-              description="Automatically follow your Windows high contrast / prefers-contrast accessibility theme."
+              description="Follow Windows high contrast accessibility settings."
               checked={settings.syncContrast}
               onChange={(checked) => void updateSettings({ syncContrast: checked })}
             />
@@ -838,7 +817,7 @@ export function SettingsPage() {
               </span>
             </div>
             <p className="text-xs text-zinc-500">
-              Control how HDR artwork and motion videos are displayed on HDR-capable monitors.
+              Control HDR artwork and motion video tone-mapping.
             </p>
             <div
               role="radiogroup"
@@ -850,13 +829,12 @@ export function SettingsPage() {
                   {
                     value: "full",
                     title: "Full Dynamic Range",
-                    description: "Display HDR artwork and video at full brightness and color range.",
+                    description: "Full HDR brightness and color range.",
                   },
                   {
                     value: "standard",
                     title: "Standard Range",
-                    description:
-                      "Tone-map HDR artwork and video to standard range, reducing peak brightness.",
+                    description: "Tone-map HDR media to standard range.",
                   },
                 ] as const
               ).map((opt) => (
@@ -871,12 +849,10 @@ export function SettingsPage() {
               ))}
             </div>
           </div>
-        </div>
       </section>
 
       {/* Playback, Audio Engine & System Tray */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-5">
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-5">
           <div className="flex items-center gap-2.5">
             <SpeakerHigh weight="light" className="h-5 w-5 text-accent" />
             <h2 className="font-display text-lg font-bold">Playback, Audio &amp; System Tray</h2>
@@ -989,27 +965,26 @@ export function SettingsPage() {
               className="w-full accent-accent cursor-pointer"
             />
             <p className="text-[11px] text-zinc-500">
-              Single-stream volume fade ramp on track switch. Widevine EME plays through one
-              protected audio element, so dual-track overlap is not supported by the CDM.
+              Single-stream volume fade ramp on track switch.
             </p>
           </div>
 
           <div className="space-y-3 border-t border-black/5 dark:border-white/10 pt-4">
             <ToggleSwitch
               label="Sound Check (Best-Effort Volume Normalization)"
-              description="Caps peak playback gain at an 88% ceiling to tame loud tracks. True ReplayGain/LUFS inspection is bypassed under Widevine EME."
+              description="Caps peak playback gain at 88% to tame loud tracks."
               checked={settings.soundCheck}
               onChange={(checked) => void updateSettings({ soundCheck: checked })}
             />
             <ToggleSwitch
               label="Autoplay Similar Music by Default"
-              description="Automatically queue recommended Apple Music tracks when your queue runs low."
+              description="Queue recommended tracks when your queue runs low."
               checked={settings.autoplayDefault}
               onChange={(checked) => void updateSettings({ autoplayDefault: checked })}
             />
             <ToggleSwitch
               label="Minimize to System Tray on Close"
-              description="Keep Sonora running in the Windows notification tray when the window is closed."
+              description="Keep Sonora running in the Windows notification tray."
               checked={settings.minimizeToTray}
               onChange={(checked) => void updateSettings({ minimizeToTray: checked })}
             />
@@ -1027,8 +1002,8 @@ export function SettingsPage() {
               </div>
               <p className="text-xs text-zinc-500">
                 {eqDrmBlocked
-                  ? "Widevine DRM active: WebView2 CDM bypasses Web Audio DSP filters; output device routing & saved EQ profile remain persisted."
-                  : "EQ curve is persisted across restarts and applies to non-DRM streams (Widevine CDM streams bypass Web Audio DSP)."}
+                  ? "Widevine DRM active: output routing & saved EQ profile remain persisted."
+                  : "EQ curve is persisted across restarts for non-DRM streams."}
               </p>
             </div>
             <button
@@ -1039,12 +1014,10 @@ export function SettingsPage() {
               Open Equalizer
             </button>
           </div>
-        </div>
       </section>
 
       {/* Integrations: Discord RPC & Last.fm */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-5">
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-5">
           <div className="flex items-center gap-2.5">
             <Plug weight="light" className="h-5 w-5 text-accent" />
             <h2 className="font-display text-lg font-bold">Discord Rich Presence &amp; Last.fm</h2>
@@ -1137,12 +1110,10 @@ export function SettingsPage() {
               )}
             </div>
           </form>
-        </div>
       </section>
 
       {/* Cache Management & Hotkeys */}
-      <section className="bezel-shell">
-        <div className="bezel-core p-6 space-y-5">
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-5">
           <div className="flex items-center gap-2.5">
             <Database weight="light" className="h-5 w-5 text-accent" />
             <h2 className="font-display text-lg font-bold">Local SQLite &amp; Artwork Cache</h2>
@@ -1217,17 +1188,15 @@ export function SettingsPage() {
               ))}
             </div>
           </div>
-        </div>
       </section>
 
       {/* About, Updates & Bug Reports */}
-      <section className="space-y-4">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
-          <DownloadSimple weight="light" className="h-4 w-4 text-accent" />
-          <span>About, Updates &amp; Bug Reports</span>
-        </div>
+      <section className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/65 dark:bg-white/[0.03] p-5 space-y-5">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+            <DownloadSimple weight="light" className="h-4 w-4 text-accent" />
+            <span>About, Updates &amp; Bug Reports</span>
+          </div>
 
-        <div className="bezel-shell p-5 space-y-5 bg-white/60 dark:bg-white/[0.04]">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="font-display text-lg font-bold text-zinc-900 dark:text-white">
@@ -1346,7 +1315,7 @@ export function SettingsPage() {
           <ToggleSwitch
             checked={autoCheckUpdates}
             label="Auto-check for updates on startup"
-            description="Checks GitHub Releases silently on launch and offers one-click installation when a new version is published."
+            description="Check GitHub Releases silently on launch."
             onChange={(next) => {
               setAutoCheckUpdates(next);
               try {
@@ -1406,25 +1375,7 @@ export function SettingsPage() {
                 </button>
               </div>
             </div>
-
-            <div className="rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-3 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
-              <p className="font-semibold text-zinc-800 dark:text-zinc-200">
-                When to report a bug:
-              </p>
-              <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
-                <li>
-                  An error toast (playback, cloud sync, lyrics, or UI crash) repeats after retrying or blocks a core feature.
-                </li>
-                <li>
-                  Audio keeps playing a different track than shown, lyrics freeze, or a page fails to load while online.
-                </li>
-                <li>
-                  Click <strong>Copy Log</strong> or <strong>Report Bug</strong> directly on the error notification (or above) to include redacted diagnostics on GitHub Issues.
-                </li>
-              </ul>
-            </div>
           </div>
-        </div>
       </section>
     </div>
   );
