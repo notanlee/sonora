@@ -12,6 +12,7 @@ import type {
   ParsedLyrics,
   PlaylistMutationResult,
   QueueTrack,
+  UpdateCheckResult,
 } from "../types/apple";
 
 export function formatArtworkUrl(
@@ -630,6 +631,8 @@ export const api = {
       tracks,
       trackResources,
     }),
+  syncPlaylistWithCloud: (playlistId: string) =>
+    invoke<PlaylistMutationResult>("sync_playlist_with_cloud", { playlistId }),
 
   fetchTrackLyrics: (params: {
     catalogSongId?: string | null;
@@ -650,6 +653,13 @@ export const api = {
   getArtworkStats: () => invoke<ArtworkCacheStats>("get_artwork_stats"),
   clearAllCaches: () => invoke<void>("clear_all_caches"),
 
+  getAppVersion: () => invoke<string>("get_app_version"),
+  checkForUpdates: () => invoke<UpdateCheckResult>("check_for_updates"),
+  downloadAndInstallUpdate: (downloadUrl: string, assetName?: string | null) =>
+    invoke<void>("download_and_install_update", {
+      downloadUrl,
+      assetName: assetName ?? null,
+    }),
   getSettings: () => invoke<AppSettings>("get_settings"),
   saveSettings: (settings: AppSettings) => invoke<void>("save_settings", { settings }),
 

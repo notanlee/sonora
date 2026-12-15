@@ -21,7 +21,7 @@ pub async fn sync_library(state: State<'_, AppState>) -> AppResult<LibrarySyncSt
         library::fetch_all_library_songs(&state.api),
         library::fetch_library_page(&state.api, "albums", 0, 100),
         library::fetch_library_page(&state.api, "artists", 0, 100),
-        library::fetch_library_page(&state.api, "playlists", 0, 100),
+        library::fetch_all_library_playlists(&state.api),
         library::fetch_library_page(&state.api, "music-videos", 0, 100)
     );
 
@@ -34,8 +34,8 @@ pub async fn sync_library(state: State<'_, AppState>) -> AppResult<LibrarySyncSt
 
     state.db.save_library_resources("albums", &albums)?;
     state.db.save_library_resources("artists", &artists)?;
-    if let Ok(playlists_page) = playlists_res {
-        state.db.replace_synced_playlists(&playlists_page.data)?;
+    if let Ok(all_playlists) = playlists_res {
+        state.db.replace_synced_playlists(&all_playlists)?;
     }
     state.db.save_library_resources("music-videos", &videos)?;
 

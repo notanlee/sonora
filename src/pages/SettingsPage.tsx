@@ -16,8 +16,14 @@ import {
   SlidersHorizontal,
   Keyboard,
   ArrowCounterClockwise,
+  Bug,
+  Copy,
+  DownloadSimple,
+  Check,
+  ArrowSquareOut,
 } from "@phosphor-icons/react";
 import { api } from "../lib/tauri";
+import { buildBugReportUrl, formatDiagnosticReport } from "../lib/diagnostics";
 import { musicKit, type WidevineStatus } from "../lib/musickit";
 import { useAuthStore } from "../stores/authStore";
 import {
@@ -37,6 +43,7 @@ import type {
   StreamingQuality,
   TrackDisplay,
   UiDensity,
+  UpdateCheckResult,
 } from "../types/apple";
 
 const ACCENT_PRESETS = ["#FA2D48", "#6366F1", "#10B981", "#F59E0B", "#0EA5E9", "#EC4899"];
@@ -171,6 +178,18 @@ export function SettingsPage() {
   const [lfmSecret, setLfmSecret] = useState("");
   const [lfmPendingToken, setLfmPendingToken] = useState<string | null>(null);
   const [customHex, setCustomHex] = useState(settings.accentColor);
+  const [appVersion, setAppVersion] = useState("0.1.0");
+  const [autoCheckUpdates, setAutoCheckUpdates] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("sonora.autoCheckUpdates") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [copiedLog, setCopiedLog] = useState(false);
 
   useEffect(() => {
     setCustomHex(settings.accentColor);
@@ -184,6 +203,12 @@ export function SettingsPage() {
     musicKit.checkWidevineSupport().then(setWidevine).catch(() => {});
     api.getArtworkStats().then(setCacheStats).catch(() => {});
     api.getIntegrationStatus().then(setIntStatus).catch(() => {});
+    api
+      .getAppVersion()
+      .then((v) => {
+        if (v) setAppVersion(v);
+      })
+      .catch(() => {});
     refreshDevices();
   }, []);
 
@@ -1190,6 +1215,213 @@ export function SettingsPage() {
                   </kbd>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* About, Updates & Bug Reports */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
+          <DownloadSimple weight="light" className="h-4 w-4 text-accent" />
+          <span>About, Updates &amp; Bug Reports</span>
+        </div>
+
+        <div className="bezel-shell p-5 space-y-5 bg-white/60 dark:bg-white/[0.04]">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-display text-lg font-bold text-zinc-900 dark:text-white">
+                Sonora v{appVersion}
+              </p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Open-source Apple Music desktop client for Windows 11 (MIT License)
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={checkingUpdate}
+                onClick={async () => {
+                  setCheckingUpdate(true);
+                  try {
+                    const res = await api.checkForUpdates();
+                    setUpdateResult(res);
+                    if (res.updateAvailable) {
+                      addToast({
+                        type: "info",
+                        title: `Update available: v${res.latestVersion}`,
+                        detail: "Ready to download and install.",
+                      });
+                    } else {
+                      addToast({
+                        type: "success",
+                        title: "Sonora is up to date",
+                        detail: `Current version v${res.currentVersion}`,
+                      });
+                    }
+                  } catch (err) {
+                    addToast({
+                      type: "error",
+                      title: "Update check failed",
+                      detail: String(err),
+                    });
+                  } finally {
+                    setCheckingUpdate(false);
+                  }
+                }}
+                className="flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white shadow-md hover:brightness-110 disabled:opacity-50"
+              >
+                <ArrowsClockwise
+                  weight="bold"
+                  className={`h-3.5 w-3.5 ${checkingUpdate ? "animate-spin" : ""}`}
+                />
+                <span>{checkingUpdate ? "Checking…" : "Check for Updates"}</span>
+              </button>
+
+              {updateResult?.updateAvailable && updateResult.downloadUrl && (
+                <button
+                  type="button"
+                  disabled={installingUpdate}
+                  onClick={async () => {
+                    if (!updateResult.downloadUrl) return;
+                    setInstallingUpdate(true);
+                    try {
+                      await api.downloadAndInstallUpdate(
+                        updateResult.downloadUrl,
+                        updateResult.assetName
+                      );
+                    } catch (err) {
+                      addToast({
+                        type: "error",
+                        title: "Failed to install update",
+                        detail: String(err),
+                      });
+                      setInstallingUpdate(false);
+                    }
+                  }}
+                  className="flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-600 dark:text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-50"
+                >
+                  <DownloadSimple weight="bold" className="h-3.5 w-3.5" />
+                  <span>
+                    {installingUpdate
+                      ? "Downloading…"
+                      : `Install v${updateResult.latestVersion}`}
+                  </span>
+                </button>
+              )}
+
+              {updateResult?.releaseUrl && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openUrl(updateResult.releaseUrl).catch(() => {
+                      window.open(updateResult.releaseUrl, "_blank", "noopener,noreferrer");
+                    })
+                  }
+                  className="flex items-center gap-1 rounded-full border border-black/10 dark:border-white/10 px-3 py-2 text-xs font-medium hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  <ArrowSquareOut weight="light" className="h-3.5 w-3.5" />
+                  <span>Release Notes</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {updateResult && (
+            <div className="rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] px-3.5 py-2.5 text-xs">
+              <p className="font-semibold text-zinc-900 dark:text-zinc-100">
+                {updateResult.updateAvailable
+                  ? `New release v${updateResult.latestVersion} is ready (installed: v${updateResult.currentVersion})`
+                  : `Up to date on v${updateResult.currentVersion} (latest: v${updateResult.latestVersion})`}
+              </p>
+              {updateResult.releaseNotes && (
+                <p className="mt-1 line-clamp-3 text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-pre-line">
+                  {updateResult.releaseNotes}
+                </p>
+              )}
+            </div>
+          )}
+
+          <ToggleSwitch
+            checked={autoCheckUpdates}
+            label="Auto-check for updates on startup"
+            description="Checks GitHub Releases silently on launch and offers one-click installation when a new version is published."
+            onChange={(next) => {
+              setAutoCheckUpdates(next);
+              try {
+                localStorage.setItem("sonora.autoCheckUpdates", String(next));
+              } catch {
+                // ignore storage errors
+              }
+            }}
+          />
+
+          <div className="space-y-3 border-t border-black/5 dark:border-white/10 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bug weight="light" className="h-4 w-4 text-accent" />
+                <h3 className="text-sm font-semibold">Diagnostics &amp; Bug Reporting</h3>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const report = formatDiagnosticReport(undefined, appVersion);
+                    try {
+                      await navigator.clipboard?.writeText(report);
+                    } catch {
+                      // ignore
+                    }
+                    setCopiedLog(true);
+                    addToast({
+                      type: "success",
+                      title: "Diagnostic log copied",
+                      detail: "All Apple tokens and JWTs were redacted.",
+                    });
+                    window.setTimeout(() => setCopiedLog(false), 2000);
+                  }}
+                  className="flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/10 px-3.5 py-1.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10"
+                >
+                  {copiedLog ? (
+                    <Check weight="bold" className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy weight="light" className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedLog ? "Log Copied" : "Copy Diagnostic Log"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = buildBugReportUrl("Bug report from Settings", undefined, appVersion);
+                    void openUrl(url).catch(() => {
+                      window.open(url, "_blank", "noopener,noreferrer");
+                    });
+                  }}
+                  className="flex items-center gap-1.5 rounded-full border border-rose-500/35 bg-rose-500/10 px-3.5 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20"
+                >
+                  <Bug weight="bold" className="h-3.5 w-3.5" />
+                  <span>Report a Bug</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] p-3 text-xs text-zinc-600 dark:text-zinc-400 space-y-1">
+              <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                When to report a bug:
+              </p>
+              <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
+                <li>
+                  An error toast (playback, cloud sync, lyrics, or UI crash) repeats after retrying or blocks a core feature.
+                </li>
+                <li>
+                  Audio keeps playing a different track than shown, lyrics freeze, or a page fails to load while online.
+                </li>
+                <li>
+                  Click <strong>Copy Log</strong> or <strong>Report Bug</strong> directly on the error notification (or above) to include redacted diagnostics on GitHub Issues.
+                </li>
+              </ul>
             </div>
           </div>
         </div>

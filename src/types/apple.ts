@@ -245,3 +245,14 @@ export interface IntegrationStatus {
   hasLastfmKeys: boolean;
   isLastfmConnected: boolean;
 }
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  releaseNotes: string;
+  releaseUrl: string;
+  downloadUrl?: string | null;
+  assetName?: string | null;
+  publishedAt?: string | null;
+}

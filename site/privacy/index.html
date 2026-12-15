@@ -5,18 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <script>try{var r=document.documentElement,t=localStorage.getItem('theme');if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('js-motion');}}catch(e){}</script>
   <title>Privacy Policy — Sonora</title>
-  <meta name="description" content="How the Sonora Windows Apple Music desktop app handles, stores, and protects your information.">
+  <meta name="description" content="How Sonora handles local storage, Apple Music tokens, GitHub update checks, and redacted error diagnostics.">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F4F2">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121211">
-  <link rel="icon" href="../logo.png?v=2">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Sonora">
-  <meta property="og:title" content="Privacy Policy — Sonora">
-  <meta property="og:description" content="How the Sonora desktop app stores local data, protects credentials, and communicates only with the music services you choose.">
+  <link rel="icon" href="../logo.png?v=3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&amp;family=Inter+Tight:wght@600;700;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css?v=2">
+  <link rel="stylesheet" href="../style.css?v=3">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -25,56 +21,30 @@
   <header class="site">
     <nav class="bar" aria-label="Main">
       <a class="pill logo" href="../" aria-label="Sonora home">
-        <img src="../logo.png?v=2" alt="" width="20" height="20">
+        <img src="../logo.png?v=3" alt="" width="18" height="18">
         <span class="txt">Sonora</span>
       </a>
-
-      <div class="nav-links">
-        <a href="../">Home</a>
-        <a href="../#features">Features</a>
-        <a href="../#install">Install</a>
-        <a href="../#faq">FAQ</a>
-        <a href="./" aria-current="page">Privacy</a>
-        <a href="https://github.com/notanlee/sonora">GitHub</a>
-      </div>
-
-      <div class="menu-wrap">
-        <button class="pill" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu">
-          <span>Privacy</span>
-        </button>
-        <div class="menu t-dropdown" id="menu" data-origin="top-left">
-          <a href="../">Home</a>
-          <a href="../#features">Features</a>
-          <a href="../#install">Install</a>
-          <a href="../#faq">FAQ</a>
-          <a href="./" aria-current="page">Privacy</a>
-          <a href="https://github.com/notanlee/sonora">Source Code</a>
-          <a href="https://github.com/notanlee/sonora/releases/latest">Download</a>
-        </div>
-      </div>
-
       <span class="grow"></span>
-
+      <a class="pill" href="../">Home</a>
       <button class="pill icon" type="button" data-theme-toggle aria-pressed="false" aria-label="Toggle theme">&#9680;</button>
-      <a class="pill hide-sm" href="https://github.com/notanlee/sonora">MIT Source</a>
-      <a class="pill solid" href="https://github.com/notanlee/sonora/releases/latest">Download .exe &gt;</a>
+      <a class="pill solid" href="https://github.com/notanlee/sonora/releases/latest">Download &gt;</a>
     </nav>
   </header>
 
-  <main id="main" class="doc" tabindex="-1">
-    <div class="wrap">
+  <div class="page">
+    <main id="main" class="doc" tabindex="-1">
       <div class="t-stagger">
         <h1 class="t-stagger-line t-stagger-line--1">Privacy Policy</h1>
-        <p class="meta t-stagger-line t-stagger-line--2">Effective December 14, 2026 &middot; Open-source MIT License</p>
+        <p class="meta t-stagger-line t-stagger-line--2">Effective December 15, 2026 &middot; Open-source MIT License</p>
       </div>
 
-      <div class="summary" data-reveal>
+      <div class="summary">
         <h2>Summary</h2>
         <ul>
           <li>No ads, no analytics, no telemetry, and no developer-operated tracking servers. We never sell or collect your data.</li>
           <li>Your Apple Music tokens and optional Last.fm credentials stay on your Windows PC inside Windows Credential Manager.</li>
-          <li>Your library cache, playlist customizations, custom cover images, and settings are stored locally in an on-device SQLite database.</li>
-          <li>Optional integrations (Discord Rich Presence, Last.fm scrobbling, LRCLIB lyric lookup) only run when enabled or needed for playback metadata.</li>
+          <li>Library cache, playlist edits, custom cover artwork, and settings stay locally on your device in SQLite.</li>
+          <li>Optional update checks query GitHub Releases without user identifiers; error diagnostic logs stay in memory and redact tokens before you copy or share them.</li>
         </ul>
       </div>
 
@@ -94,95 +64,73 @@
 
       <h2 id="scope">1. Who this policy applies to</h2>
       <p>
-        This Privacy Policy explains how <strong>Sonora</strong> (<code>com.sonora.applemusic</code>), an open-source Windows 11 desktop client for Apple Music maintained by An Le (<code>notanlee</code>), handles your account credentials, listening metadata, and local files.
+        This Privacy Policy explains how <strong>Sonora</strong> (<code>com.sonora.applemusic</code>), an open-source Windows 11 Apple Music desktop client maintained by An Le (<code>notanlee</code>), handles your credentials, playback metadata, updates, and local files.
       </p>
 
       <h2 id="local-data">2. Information stored on your device</h2>
-      <p>Sonora does not run any backend server of its own. All application state stays locally on your Windows PC under your user profile:</p>
+      <p>Sonora operates no backend servers. All persistent state lives on your Windows PC:</p>
       <ul>
-        <li><strong>Library &amp; Settings Database (SQLite):</strong> Cached Apple Music catalog/library metadata, playback preferences, accessibility/appearance customization (font size, density, zoom, contrast, EQ presets), and local playlist customizations (titles, descriptions, custom uploaded cover images, and track ordering).</li>
-        <li><strong>Artwork Disk Cache:</strong> Recently viewed album and artist artwork files cached locally for fast offline/UI rendering.</li>
+        <li><strong>Library &amp; Settings Database (SQLite):</strong> Cached Apple Music catalog/library metadata, playback settings, accessibility/appearance customization (text size, UI density, zoom, contrast, EQ presets), and local playlist edits/custom covers.</li>
+        <li><strong>Artwork Disk Cache:</strong> Cached album and artist artwork files for fast rendering.</li>
+        <li><strong>In-Memory Error Diagnostics:</strong> Recent error notifications and uncaught runtime errors are kept in a rolling in-memory buffer for troubleshooting. Nothing is uploaded automatically; if you click <em>Copy Log</em> or <em>Report Bug</em>, Sonora strips <code>Bearer</code> tokens, JWTs, and <code>media-user-token</code> values first.</li>
       </ul>
 
       <h2 id="credentials">3. Credentials &amp; OS vault security</h2>
       <p>
-        Sensitive authentication tokens &mdash; specifically your Apple Music <code>media-user-token</code> (plus optional Last.fm session key and API credentials if configured) &mdash; are encrypted and stored natively in <strong>Windows Credential Manager</strong> rather than plain text configuration files. Public Apple Music web playback JWTs scraped from <code>music.apple.com</code> are cached only in memory/local app state for API authorization.
+        Your Apple Music <code>media-user-token</code> and optional Last.fm credentials are stored natively inside <strong>Windows Credential Manager</strong> rather than plain-text config files. Public Apple Music web playback JWTs fetched from <code>music.apple.com</code> remain in local app state only for Apple API requests.
       </p>
 
       <h2 id="third-parties">4. Third-party services Sonora talks to</h2>
-      <p>Sonora connects directly from your computer over HTTPS (or local IPC) to external services strictly required for the features you use:</p>
+      <p>Sonora connects directly from your PC strictly to services needed for features you use:</p>
       <ul>
-        <li><strong>Apple Music &amp; MusicKit JS / Widevine CDM</strong> &mdash; streams audio, fetches your catalog/library/playlists/lyrics, and validates your Apple Music session under <a href="https://www.apple.com/legal/privacy/">Apple&rsquo;s Privacy Policy</a>.</li>
-        <li><strong>LRCLIB</strong> &mdash; fallback synced/plain lyrics lookup queried by track title, artist, album, and duration when Apple Music TTML lyrics are unavailable.</li>
-        <li><strong>Discord (Local IPC)</strong> &mdash; when Discord Rich Presence is enabled, Sonora sends the currently playing track title, artist, album, and playback progress directly to the Discord desktop app running on your PC over local IPC.</li>
-        <li><strong>Last.fm (Optional)</strong> &mdash; if you link a Last.fm account in Settings, Sonora submits track scrobbles and &ldquo;Now Playing&rdquo; updates under <a href="https://www.last.fm/legal/privacy">Last.fm&rsquo;s Privacy Policy</a>.</li>
-        <li><strong>GitHub</strong> &mdash; hosts the public open-source repository, documentation website, and Windows NSIS release installers under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</li>
+        <li><strong>Apple Music &amp; MusicKit JS / Widevine CDM</strong> &mdash; streams audio and loads your catalog, library, playlists, and lyrics under <a href="https://www.apple.com/legal/privacy/">Apple&rsquo;s Privacy Policy</a>.</li>
+        <li><strong>LRCLIB</strong> &mdash; fallback lyrics lookup queried by track title, artist, album, and duration when Apple Music TTML lyrics are unavailable.</li>
+        <li><strong>Discord (Local IPC)</strong> &mdash; when Discord Rich Presence is turned on, sends track title, artist, album, and progress locally to Discord on your PC.</li>
+        <li><strong>Last.fm (Optional)</strong> &mdash; if you connect Last.fm in Settings, submits scrobbles and Now Playing updates under <a href="https://www.last.fm/legal/privacy">Last.fm&rsquo;s Privacy Policy</a>.</li>
+        <li><strong>GitHub (Updates &amp; Bug Reports)</strong> &mdash; startup or manual update checks make a read-only request to <code>api.github.com/repos/notanlee/sonora/releases/latest</code> sending only the app version in <code>User-Agent</code> (no account or hardware IDs). Clicking <em>Install Update</em> downloads the signed release installer from GitHub Releases; clicking <em>Report Bug</em> opens GitHub Issues only when you choose to submit it, governed by the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</li>
       </ul>
 
       <h2 id="no-tracking">5. No telemetry, ads, or resale</h2>
       <p>
-        Sonora contains zero advertising SDKs, zero crash-reporting beacons, and zero usage analytics. Because Sonora is open source under the <a href="https://github.com/notanlee/sonora/blob/main/LICENSE">MIT License</a>, you can inspect all network calls directly in the source code.
+        Sonora includes zero ad SDKs, zero usage analytics, and zero silent crash-reporting telemetry. Because it is open source under the <a href="https://github.com/notanlee/sonora/blob/main/LICENSE">MIT License</a>, all network and storage code can be inspected directly.
       </p>
 
       <h2 id="retention">6. Retention, removal &amp; your choices</h2>
       <ul>
-        <li><strong>Sign out or unlink integrations:</strong> Signing out in Settings removes your Apple Music token and Last.fm credentials from Windows Credential Manager.</li>
-        <li><strong>Toggle optional services:</strong> You can disable Discord Rich Presence, Last.fm scrobbling, or LRCLIB fallback behavior at any time.</li>
-        <li><strong>Remove all local data:</strong> Uninstalling Sonora or deleting its local application data directory removes all cached SQLite databases and artwork files from your PC.</li>
+        <li><strong>Disable auto-update checks:</strong> Turn off <em>Auto-check for updates on startup</em> anytime in Settings.</li>
+        <li><strong>Sign out or unlink integrations:</strong> Signing out clears your Apple Music and Last.fm credentials from Windows Credential Manager.</li>
+        <li><strong>Remove local data:</strong> Clear caches in Settings or uninstall Sonora to delete its local SQLite database and artwork cache.</li>
       </ul>
 
       <h2 id="children">7. Children</h2>
       <p>Sonora is not directed to children under 13, and we do not knowingly collect personal information from anyone.</p>
 
       <h2 id="changes">8. Changes to this policy</h2>
-      <p>We may update this policy as new Sonora features are added. The effective date at the top reflects the latest revision, and changes are tracked publicly in the repository commit history.</p>
+      <p>Policy updates are tracked publicly in the repository commit history, with the effective date updated at the top of this page.</p>
 
       <h2 id="contact">9. Contact</h2>
-      <p>Questions, bug reports, or privacy requests:</p>
-      <ul class="contact">
+      <ul class="plain-list">
         <li><strong>GitHub Issues:</strong> <a href="https://github.com/notanlee/sonora/issues">github.com/notanlee/sonora/issues</a></li>
         <li><strong>Discord:</strong> <code>notanlee</code></li>
         <li><strong>TikTok:</strong> <a href="https://www.tiktok.com/@notanlee1">@notanlee1</a></li>
       </ul>
-    </div>
-  </main>
+    </main>
 
-  <footer class="site">
-    <div class="page">
-      <div class="foot-grid">
-        <div>
-          <p class="label">Links</p>
-          <ul>
-            <li><a href="https://github.com/notanlee/sonora">GitHub Repository</a></li>
-            <li><a href="https://github.com/notanlee/sonora/releases/latest">Windows Installer</a></li>
-            <li><a href="./">Privacy Policy</a></li>
-            <li><a href="https://github.com/notanlee/sonora/blob/main/LICENSE">MIT License</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="label">Community &amp; Support</p>
-          <ul>
-            <li><a href="https://github.com/notanlee/sonora/issues">GitHub Issues</a></li>
-            <li>Discord: <code>notanlee</code></li>
-            <li>TikTok: <a href="https://www.tiktok.com/@notanlee1">@notanlee1</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="label">Last updated</p>
-          <p>December 14, 2026</p>
-        </div>
-      </div>
-
-      <p class="giant" aria-hidden="true">Sonora</p>
-
-      <div class="foot-base">
-        <span>&copy; 2026 An Le (notanlee) &middot; <a href="https://github.com/notanlee/sonora/blob/main/LICENSE">MIT License</a></span>
-        <span>Windows 11 &middot; Open-source desktop client</span>
-      </div>
-    </div>
-  </footer>
+    <footer class="site-footer">
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="../">home</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="https://github.com/notanlee/sonora">github</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="https://github.com/notanlee/sonora/releases">releases</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="https://github.com/notanlee/sonora/blob/main/LICENSE">mit license</a>
+      </nav>
+      <span>&copy; 2026 An Le</span>
+    </footer>
+  </div>
 
   <button class="totop" type="button" aria-label="Back to top">&#8593;</button>
-  <script src="../site.js?v=2" defer></script>
+  <script src="../site.js?v=3" defer></script>
 </body>
 </html>

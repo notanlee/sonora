@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { recordDiagnosticError } from "../lib/diagnostics";
 import type { QueueTrack } from "../types/apple";
 
 export interface ToastItem {
@@ -6,6 +7,10 @@ export interface ToastItem {
   type: "info" | "success" | "error";
   title: string;
   detail?: string;
+  action?: {
+    label: string;
+    onClick: () => void;
+  };
 }
 
 export interface ContextMenuState {
@@ -98,6 +103,9 @@ export const useUiStore = create<UiState>((set) => ({
   pinnedPlaylistIds: loadPinnedPlaylists(),
 
   addToast: (toast) => {
+    if (toast.type === "error") {
+      recordDiagnosticError("toast", toast.title, toast.detail);
+    }
     let added = false;
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     set((s) => {
@@ -108,9 +116,10 @@ export const useUiStore = create<UiState>((set) => ({
       return { toasts: [...s.toasts.slice(-3), { ...toast, id }] };
     });
     if (added) {
+      const durationMs = toast.type === "error" || toast.action ? 9000 : 4500;
       setTimeout(() => {
         set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
-      }, 4500);
+      }, durationMs);
     }
   },
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),

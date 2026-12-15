@@ -146,6 +146,7 @@ pub fn run() {
             commands::api::delete_playlist,
             commands::api::add_tracks_to_playlist,
             commands::api::update_playlist_tracks,
+            commands::api::sync_playlist_with_cloud,
             commands::api::fetch_track_lyrics,
             // Playback & Integrations
             commands::playback::update_smtc,
@@ -169,6 +170,9 @@ pub fn run() {
             commands::cache::get_artwork_stats,
             commands::cache::clear_all_caches,
             // Settings & Windows
+            commands::settings::get_app_version,
+            commands::settings::check_for_updates,
+            commands::settings::download_and_install_update,
             commands::settings::get_settings,
             commands::settings::save_settings,
             commands::window::toggle_mini_player,

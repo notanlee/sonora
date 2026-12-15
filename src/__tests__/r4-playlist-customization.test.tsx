@@ -656,4 +656,46 @@ describe("R4 — Playlist Customization & Sync", () => {
     expect(useUiStore.getState().pinnedPlaylistIds).toEqual(["p.keep-1"]);
     expect(within(sidebar).queryByText("Disposable Mix")).toBeNull();
   });
+
+  it("syncs a playlist with local edits to Apple Music cloud, clears Local Edits, and displays 100+ tracks", async () => {
+    const initialPl = makePlaylistResource(
+      "p.cloud-105",
+      "Big Cloud Mix",
+      [makeSongResource("s1", "First Song")],
+      { hasLocalChanges: true }
+    );
+    const fullCloudTracks = Array.from({ length: 105 }, (_, i) =>
+      makeSongResource(`s-${i + 1}`, `Cloud Track ${i + 1}`)
+    );
+    const syncedPl = makePlaylistResource("p.cloud-105", "Big Cloud Mix", fullCloudTracks);
+
+    useLibraryStore.setState({ playlists: [initialPl] });
+    vi.spyOn(api, "getPlaylistDetails").mockResolvedValue(initialPl);
+    const syncSpy = vi.spyOn(api, "syncPlaylistWithCloud").mockResolvedValue({
+      playlist: syncedPl,
+      syncedToApple: true,
+      fallbackReason: null,
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/playlist/p.cloud-105?lib=1"]}>
+        <Routes>
+          <Route path="/playlist/:id" element={<PlaylistPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    await screen.findByText("Local Edits");
+    const syncBtn = screen.getByRole("button", { name: /sync with cloud/i });
+
+    await act(async () => {
+      fireEvent.click(syncBtn);
+    });
+
+    expect(syncSpy).toHaveBeenCalledWith("p.cloud-105");
+    await waitFor(() => {
+      expect(screen.queryByText("Local Edits")).toBeNull();
+    });
+    expect(screen.getByText(/105 tracks/i)).toBeInTheDocument();
+  });
 });

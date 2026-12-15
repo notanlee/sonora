@@ -9,6 +9,7 @@ import {
   Trash,
   Camera,
   X,
+  ArrowsClockwise,
 } from "@phosphor-icons/react";
 import {
   api,
@@ -52,9 +53,11 @@ export function PlaylistPage() {
 
   const [playlist, setPlaylist] = useState<AppleResource | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [syncingCloud, setSyncingCloud] = useState(false);
 
   // Add Songs picker state
   const [isAddSongsOpen, setIsAddSongsOpen] = useState(false);
@@ -73,15 +76,28 @@ export function PlaylistPage() {
     addTracksToPlaylist,
     removeTrackFromPlaylist,
     reorderPlaylistTracks,
+    syncPlaylistWithCloud,
   } = useLibraryStore();
   const { openEditPlaylistModal, addToast } = useUiStore();
 
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    setPlaylist(null);
-    setActivePlaylist(null);
-    setLoading(true);
+    const cached = useLibraryStore.getState().playlists.find((p) => p.id === id);
+    const hasCachedTracks = (cached?.relationships?.tracks?.data?.length ?? 0) > 0;
+
+    if (cached && hasCachedTracks) {
+      setPlaylist(cached);
+      setActivePlaylist(cached);
+      setLoading(false);
+      setRefreshing(true);
+    } else {
+      setPlaylist(null);
+      setActivePlaylist(null);
+      setLoading(true);
+      setRefreshing(false);
+    }
+
     setFilter("");
     setConfirmDelete(false);
     setIsAddSongsOpen(false);
@@ -97,11 +113,16 @@ export function PlaylistPage() {
       })
       .catch(() => {
         if (cancelled) return;
-        setPlaylist(null);
-        setActivePlaylist(null);
+        if (!hasCachedTracks) {
+          setPlaylist(null);
+          setActivePlaylist(null);
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       });
 
     return () => {
@@ -261,6 +282,23 @@ export function PlaylistPage() {
     }
   };
 
+  const handleSyncCloud = async () => {
+    if (syncingCloud) return;
+    setSyncingCloud(true);
+    try {
+      const updated = await syncPlaylistWithCloud(playlist.id);
+      setPlaylist(updated);
+    } catch (err) {
+      addToast({
+        type: "error",
+        title: "Cloud sync failed",
+        detail: String(err),
+      });
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
+
   return (
     <div className="space-y-8 pb-28">
       <div className="flex flex-col md:flex-row gap-8 items-start md:items-end">
@@ -294,14 +332,34 @@ export function PlaylistPage() {
                 ? `${tracks.length} of ${allTracks.length} tracks`
                 : `${allTracks.length} tracks`}
             </p>
+            {refreshing && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-black/10 dark:border-white/15 bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
+                <ArrowsClockwise weight="bold" className="h-2.5 w-2.5 animate-spin" />
+                Refreshing…
+              </span>
+            )}
             {isLocalOnly ? (
               <span className="inline-flex items-center rounded-full border border-black/10 dark:border-white/15 bg-black/[0.04] dark:bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold text-zinc-600 dark:text-zinc-300">
                 Local Sonora
               </span>
             ) : hasLocalChanges ? (
-              <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-300">
-                Local Edits
-              </span>
+              <>
+                <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-300">
+                  Local Edits
+                </span>
+                <button
+                  type="button"
+                  disabled={syncingCloud}
+                  onClick={handleSyncCloud}
+                  className="inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold text-accent hover:bg-accent/20 disabled:opacity-50 transition-colors"
+                >
+                  <ArrowsClockwise
+                    weight="bold"
+                    className={`h-3 w-3 ${syncingCloud ? "animate-spin" : ""}`}
+                  />
+                  <span>{syncingCloud ? "Syncing…" : "Sync with Cloud"}</span>
+                </button>
+              </>
             ) : null}
           </div>
 

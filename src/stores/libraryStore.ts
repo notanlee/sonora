@@ -87,6 +87,7 @@ interface LibraryState {
     toIndex: number,
     currentTracks: QueueTrack[]
   ) => Promise<AppleResource | null>;
+  syncPlaylistWithCloud: (playlistId: string) => Promise<AppleResource>;
 }
 
 export const useLibraryStore = create<LibraryState>((set, get) => ({
@@ -441,6 +442,32 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
             detail: "Saved in Sonora",
           }
     );
+
+    return finalPlaylist;
+  },
+
+  syncPlaylistWithCloud: async (playlistId) => {
+    const result = await api.syncPlaylistWithCloud(playlistId);
+    let finalPlaylist = result.playlist;
+
+    set((s) => {
+      const { nextList, merged } = upsertPlaylistInList(s.playlists, result.playlist);
+      finalPlaylist = merged;
+      return {
+        playlists: nextList,
+        activePlaylist:
+          s.activePlaylist?.id === playlistId ? merged : s.activePlaylist,
+      };
+    });
+
+    const name = finalPlaylist.attributes?.name || "Playlist";
+    useUiStore.getState().addToast({
+      type: result.fallbackReason ? "info" : "success",
+      title: result.fallbackReason
+        ? "Synced from Apple Music cloud"
+        : "Synced with Apple Music",
+      detail: result.fallbackReason ? `${name} — ${result.fallbackReason}` : name,
+    });
 
     return finalPlaylist;
   },

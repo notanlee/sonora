@@ -138,13 +138,83 @@ pub async fn get_playlist_details(client: &AppleMusicClient, id: &str) -> AppRes
             ],
         )
         .await?;
-    resp.data
+    let mut playlist = resp
+        .data
         .into_iter()
         .next()
         .ok_or_else(|| AppError::Api {
             status: 404,
             message: format!("Playlist '{id}' not found"),
-        })
+        })?;
+
+    if let Some(tracks_rel) = playlist.relationships.get_mut("tracks") {
+        let mut next_opt = tracks_rel.next.take();
+        let total = tracks_rel
+            .meta
+            .get("total")
+            .and_then(|v| v.as_u64())
+            .map(|v| (v as usize).min(5000));
+        let loaded = tracks_rel.data.len();
+
+        if let Some(max_total) = total.filter(|&t| t > loaded && next_opt.is_some()) {
+            let offsets: Vec<usize> = (loaded..max_total).step_by(100).collect();
+            let mut fetched_batches: Vec<(usize, Vec<Resource>)> = Vec::with_capacity(offsets.len());
+
+            for chunk in offsets.chunks(6) {
+                let mut set = tokio::task::JoinSet::new();
+                for &offset in chunk {
+                    let c = client.clone();
+                    let storefront = sf.clone();
+                    let pid = id.to_string();
+                    set.spawn(async move {
+                        let off_str = offset.to_string();
+                        let page: ApiListResponse = c
+                            .get_json(
+                                &format!("/v1/catalog/{storefront}/playlists/{pid}/tracks"),
+                                &[
+                                    ("offset", &off_str),
+                                    ("limit", "100"),
+                                    ("include", "artists,albums"),
+                                ],
+                            )
+                            .await?;
+                        Ok::<_, AppError>((offset, page.data))
+                    });
+                }
+
+                while let Some(joined) = set.join_next().await {
+                    if let Ok(Ok(batch)) = joined {
+                        if !batch.1.is_empty() {
+                            fetched_batches.push(batch);
+                        }
+                    }
+                }
+            }
+
+            fetched_batches.sort_by_key(|(offset, _)| *offset);
+            for (_, batch) in fetched_batches {
+                tracks_rel.data.extend(batch);
+            }
+        } else {
+            let mut pages = 0u32;
+            while let Some(next_url) = next_opt {
+                if pages >= 50 || next_url.trim().is_empty() {
+                    break;
+                }
+                pages += 1;
+                let page: ApiListResponse = client
+                    .get_json(&next_url, &[("include", "artists,albums")])
+                    .await?;
+                if page.data.is_empty() {
+                    break;
+                }
+                tracks_rel.data.extend(page.data);
+                next_opt = page.next;
+            }
+        }
+    }
+
+    Ok(playlist)
 }
 
 pub async fn get_song_details(client: &AppleMusicClient, id: &str) -> AppResult<Resource> {

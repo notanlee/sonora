@@ -659,6 +659,26 @@ impl CacheDb {
         Ok(())
     }
 
+    pub fn clear_playlist_cloud_overrides(&self, playlist_id: &str) -> AppResult<()> {
+        let conn = self.conn.lock().expect("db mutex poisoned");
+        let now = chrono::Utc::now().timestamp();
+        conn.execute(
+            "UPDATE playlist_customizations
+             SET custom_name = NULL, custom_description = NULL, tracks_override_json = NULL, updated_at = ?2
+             WHERE playlist_id = ?1",
+            params![playlist_id, now],
+        )?;
+        conn.execute(
+            "DELETE FROM playlist_customizations
+             WHERE playlist_id = ?1
+               AND is_local_only = 0
+               AND is_deleted = 0
+               AND custom_artwork_data_url IS NULL",
+            params![playlist_id],
+        )?;
+        Ok(())
+    }
+
     pub fn apply_playlist_overlays(&self, resource: Resource) -> AppResult<Option<Resource>> {
         let conn = self.conn.lock().expect("db mutex poisoned");
         let cust = Self::get_playlist_customization_with_conn(&conn, &resource.id)?;
@@ -1104,6 +1124,26 @@ mod tests {
             assert_eq!(
                 p1_after.meta.get("hasLocalChanges").and_then(|v| v.as_bool()),
                 Some(true)
+            );
+
+            // Clearing cloud overrides after also clearing artwork removes hasLocalChanges completely
+            db.clear_playlist_cloud_overrides("p.apple1").unwrap();
+            let mut cust_no_art = db.get_playlist_customization("p.apple1").unwrap().unwrap();
+            cust_no_art.custom_artwork_data_url = None;
+            db.upsert_playlist_customization(&cust_no_art).unwrap();
+            db.clear_playlist_cloud_overrides("p.apple1").unwrap();
+            assert!(db.get_playlist_customization("p.apple1").unwrap().is_none());
+            let p1_clean = db
+                .apply_playlist_overlays(
+                    db.get_library_resource("playlists", "p.apple1")
+                        .unwrap()
+                        .unwrap(),
+                )
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                p1_clean.meta.get("hasLocalChanges").and_then(|v| v.as_bool()),
+                None
             );
         }
 

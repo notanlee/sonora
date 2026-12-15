@@ -371,6 +371,24 @@ pub async fn get_playlist_details(
     if is_library || id.starts_with("p.") {
         match library::get_library_playlist_details(&state.api, &id).await {
             Ok(pl) => {
+                let cloud_track_count = pl
+                    .relationships
+                    .get("tracks")
+                    .map(|r| r.data.len())
+                    .unwrap_or(0);
+                if cloud_track_count > 100 {
+                    if let Some(cust) = state.db.get_playlist_customization(&id)? {
+                        if let Some(ref tracks_json) = cust.tracks_override_json {
+                            if let Ok(local_tracks) =
+                                serde_json::from_str::<Vec<Resource>>(tracks_json)
+                            {
+                                if local_tracks.len() <= 100 {
+                                    let _ = state.db.clear_playlist_tracks_override(&id);
+                                }
+                            }
+                        }
+                    }
+                }
                 let _ = state.db.upsert_library_resource("playlists", &pl);
                 state
                     .db
@@ -797,9 +815,14 @@ pub async fn add_tracks_to_playlist(
         .any(|(id, _)| id.trim().is_empty() || id.starts_with("local-"));
 
     let (synced_to_apple, fallback_reason) =
-        if !is_local_only && !has_tracks_override && !has_non_apple_track && state.api.has_user_token() {
+        if !is_local_only && !has_non_apple_track && state.api.has_user_token() {
             match library::add_tracks_to_playlist(&state.api, &playlist_id, tracks).await {
-                Ok(()) => (true, None),
+                Ok(()) => {
+                    if has_tracks_override {
+                        let _ = state.db.clear_playlist_tracks_override(&playlist_id);
+                    }
+                    (true, None)
+                }
                 Err(err) if library::is_api_unsupported_or_offline(&err) => {
                     let mut cust = existing_cust.unwrap_or_else(|| PlaylistCustomization {
                         playlist_id: playlist_id.clone(),
@@ -940,6 +963,169 @@ pub async fn update_playlist_tracks(
         playlist: merged,
         synced_to_apple,
         fallback_reason,
+    })
+}
+
+fn resource_to_apple_track_ref(res: &Resource) -> Option<(String, String)> {
+    let play_params = res.attributes.get("playParams");
+    let catalog_id = play_params
+        .and_then(|p| p.get("catalogId"))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    let is_video = res.resource_type == "music-videos"
+        || res.resource_type == "library-music-videos"
+        || play_params
+            .and_then(|p| p.get("kind"))
+            .and_then(|v| v.as_str())
+            == Some("musicVideo");
+
+    if let Some(cid) = catalog_id {
+        if !cid.starts_with("local-") {
+            return Some((
+                cid.to_string(),
+                if is_video {
+                    "music-videos".into()
+                } else {
+                    "songs".into()
+                },
+            ));
+        }
+    }
+
+    let id = res.id.trim();
+    if id.is_empty() || id.starts_with("local-") {
+        return None;
+    }
+
+    if id.starts_with("i.") {
+        return Some((
+            id.to_string(),
+            if is_video {
+                "library-music-videos".into()
+            } else {
+                "library-songs".into()
+            },
+        ));
+    }
+
+    let kind = match res.resource_type.as_str() {
+        "library-songs" | "songs" | "music-videos" | "library-music-videos" => {
+            res.resource_type.clone()
+        }
+        _ if is_video => "music-videos".into(),
+        _ => "songs".into(),
+    };
+    Some((id.to_string(), kind))
+}
+
+#[tauri::command]
+pub async fn sync_playlist_with_cloud(
+    state: State<'_, AppState>,
+    playlist_id: String,
+) -> AppResult<PlaylistMutationResult> {
+    let existing_cust = state.db.get_playlist_customization(&playlist_id)?;
+    let is_local_only = playlist_id.starts_with("local-pl-")
+        || existing_cust.as_ref().is_some_and(|c| c.is_local_only);
+
+    if is_local_only {
+        return Err(AppError::Internal(
+            "Local Sonora playlists cannot be synced directly to Apple Music".into(),
+        ));
+    }
+    if !state.api.has_user_token() {
+        return Err(AppError::Unauthorized(
+            "Sign in to Apple Music to sync playlist with cloud".into(),
+        ));
+    }
+
+    let mut sync_notes: Vec<String> = Vec::new();
+
+    if let Some(ref cust) = existing_cust {
+        if cust.custom_name.is_some() || cust.custom_description.is_some() {
+            let base = load_or_fetch_playlist_base(&state, &playlist_id).await.ok();
+            let target_name = cust
+                .custom_name
+                .clone()
+                .or_else(|| {
+                    base.as_ref().and_then(|pl| {
+                        pl.attributes
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .map(str::to_string)
+                    })
+                })
+                .unwrap_or_else(|| "Playlist".to_string());
+            let target_desc = cust.custom_description.clone().or_else(|| {
+                base.as_ref().and_then(|pl| {
+                    pl.attributes
+                        .get("description")
+                        .and_then(|d| d.get("standard").or_else(|| d.get("short")))
+                        .and_then(|v| v.as_str())
+                        .map(str::to_string)
+                })
+            });
+
+            if let Err(err) = library::update_playlist_metadata(
+                &state.api,
+                &playlist_id,
+                &target_name,
+                target_desc.as_deref(),
+            )
+            .await
+            {
+                if library::is_api_unsupported_or_offline(&err) {
+                    sync_notes.push("Apple Music rejected metadata upload; pulled latest cloud details.".into());
+                } else {
+                    return Err(err);
+                }
+            }
+        }
+
+        if let Some(ref tracks_json) = cust.tracks_override_json {
+            let override_tracks: Vec<Resource> = serde_json::from_str(tracks_json)?;
+            let refs: Vec<(String, String)> = override_tracks
+                .iter()
+                .filter_map(resource_to_apple_track_ref)
+                .collect();
+            if refs.len() == override_tracks.len() {
+                if let Err(err) =
+                    library::update_playlist_tracks(&state.api, &playlist_id, refs).await
+                {
+                    if library::is_api_unsupported_or_offline(&err) {
+                        sync_notes.push("Apple Music rejected track list upload; pulled latest cloud tracks.".into());
+                    } else {
+                        return Err(err);
+                    }
+                }
+            } else {
+                sync_notes.push("Local-only tracks were replaced with latest Apple Music cloud tracks.".into());
+            }
+        }
+    }
+
+    state.db.clear_playlist_cloud_overrides(&playlist_id)?;
+
+    let cloud_pl = library::get_library_playlist_details(&state.api, &playlist_id).await?;
+    state.db.upsert_library_resource("playlists", &cloud_pl)?;
+
+    let merged = state
+        .db
+        .apply_playlist_overlays(cloud_pl)?
+        .ok_or_else(|| AppError::Api {
+            status: 404,
+            message: format!("Playlist '{playlist_id}' has been deleted"),
+        })?;
+
+    Ok(PlaylistMutationResult {
+        playlist: merged,
+        synced_to_apple: true,
+        fallback_reason: if sync_notes.is_empty() {
+            None
+        } else {
+            Some(sync_notes.join(" "))
+        },
     })
 }
 

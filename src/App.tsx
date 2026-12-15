@@ -3,7 +3,9 @@ import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "@phosphor-icons/react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { api } from "./lib/tauri";
+import { recordDiagnosticError } from "./lib/diagnostics";
 import { musicKit } from "./lib/musickit";
 import { useAuthStore } from "./stores/authStore";
 import { useLibraryStore } from "./stores/libraryStore";
@@ -45,6 +47,84 @@ function MainShell() {
     loadSettings();
     loadCached();
     initAuth();
+  }, []);
+
+  // Capture uncaught runtime errors into rolling diagnostics buffer
+  useEffect(() => {
+    const onWindowError = (event: ErrorEvent) => {
+      recordDiagnosticError(
+        "runtime",
+        event.message || "Unhandled runtime error",
+        event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : undefined
+      );
+    };
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const reason =
+        event.reason instanceof Error
+          ? `${event.reason.message}${event.reason.stack ? `\n${event.reason.stack}` : ""}`
+          : String(event.reason);
+      recordDiagnosticError("promise", "Unhandled promise rejection", reason);
+    };
+
+    window.addEventListener("error", onWindowError);
+    window.addEventListener("unhandledrejection", onUnhandledRejection);
+    return () => {
+      window.removeEventListener("error", onWindowError);
+      window.removeEventListener("unhandledrejection", onUnhandledRejection);
+    };
+  }, []);
+
+  // Auto-check GitHub Releases on startup when enabled
+  useEffect(() => {
+    let disabled = false;
+    try {
+      disabled = localStorage.getItem("sonora.autoCheckUpdates") === "false";
+    } catch {
+      disabled = false;
+    }
+    if (disabled) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api
+        .checkForUpdates()
+        .then((res) => {
+          if (cancelled || !res.updateAvailable) return;
+          useUiStore.getState().addToast({
+            type: "info",
+            title: `Sonora v${res.latestVersion} is available`,
+            detail: `You are on v${res.currentVersion}. Install the latest release.`,
+            action: {
+              label: res.downloadUrl ? "Install Update" : "View Release",
+              onClick: () => {
+                if (res.downloadUrl) {
+                  void api
+                    .downloadAndInstallUpdate(res.downloadUrl, res.assetName)
+                    .catch((err) => {
+                      useUiStore.getState().addToast({
+                        type: "error",
+                        title: "Update install failed",
+                        detail: String(err),
+                      });
+                    });
+                } else {
+                  void openUrl(res.releaseUrl).catch(() => {
+                    window.open(res.releaseUrl, "_blank", "noopener,noreferrer");
+                  });
+                }
+              },
+            },
+          });
+        })
+        .catch(() => {
+          // silent background check
+        });
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   // Global Ctrl + +/-/0 zoom shortcuts

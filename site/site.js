@@ -4,7 +4,7 @@
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /* Theme switcher */
+  /* Theme toggle */
   const themeBtn = document.querySelector("[data-theme-toggle]");
 
   function effectiveTheme() {
@@ -34,93 +34,7 @@
     });
   }
 
-  /* transitions.dev: Menu dropdown orchestration */
-  const menuBtn = document.getElementById("menu-btn");
-  const menu = document.getElementById("menu");
-  const closeMs =
-    parseFloat(getComputedStyle(root).getPropertyValue("--dropdown-close-dur")) || 150;
-  let closeTimer = 0;
-
-  function setMenuClosedState() {
-    if (!menu) return;
-    menu.classList.remove("is-open", "is-closing");
-    menu.setAttribute("aria-hidden", "true");
-    if ("inert" in menu) menu.inert = true;
-  }
-
-  function openDropdown() {
-    if (!menu || !menuBtn) return;
-    window.clearTimeout(closeTimer);
-    menu.removeAttribute("aria-hidden");
-    if ("inert" in menu) menu.inert = false;
-    menu.classList.remove("is-closing");
-    menu.classList.add("is-open");
-    menuBtn.setAttribute("aria-expanded", "true");
-  }
-
-  function closeDropdown(returnFocus) {
-    if (!menu || !menuBtn || !menu.classList.contains("is-open")) return;
-    window.clearTimeout(closeTimer);
-    menu.classList.remove("is-open");
-    menuBtn.setAttribute("aria-expanded", "false");
-    if (reducedMotion) {
-      setMenuClosedState();
-    } else {
-      menu.classList.add("is-closing");
-      closeTimer = window.setTimeout(setMenuClosedState, closeMs);
-    }
-    if (returnFocus) {
-      menuBtn.focus();
-    }
-  }
-
-  if (menuBtn && menu) {
-    setMenuClosedState();
-
-    menuBtn.addEventListener("click", function () {
-      if (menu.classList.contains("is-open")) {
-        closeDropdown(false);
-      } else {
-        openDropdown();
-      }
-    });
-
-    menu.addEventListener("click", function (ev) {
-      if (ev.target && ev.target.closest("a")) {
-        closeDropdown(false);
-      }
-    });
-
-    document.addEventListener("click", function (ev) {
-      if (
-        menu.classList.contains("is-open") &&
-        !menu.contains(ev.target) &&
-        !menuBtn.contains(ev.target)
-      ) {
-        closeDropdown(false);
-      }
-    });
-
-    document.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape" && menu.classList.contains("is-open")) {
-        ev.preventDefault();
-        closeDropdown(true);
-      }
-    });
-  }
-
-  /* transitions.dev: Accordion orchestration */
-  document.querySelectorAll(".t-acc").forEach(function (acc) {
-    const head = acc.querySelector(".t-acc-head");
-    if (!head) return;
-    head.addEventListener("click", function () {
-      const isOpen = acc.getAttribute("data-open") === "true";
-      acc.setAttribute("data-open", String(!isOpen));
-      head.setAttribute("aria-expanded", String(!isOpen));
-    });
-  });
-
-  /* transitions.dev: Hero stagger reveal */
+  /* Hero stagger reveal */
   const staggerBlocks = document.querySelectorAll(".t-stagger");
   if (staggerBlocks.length > 0) {
     if (reducedMotion) {
@@ -136,32 +50,25 @@
     }
   }
 
-  /* Scroll-triggered reveals with progressive IO guard */
-  const revealItems = Array.from(document.querySelectorAll("[data-reveal]"));
-  if (revealItems.length > 0) {
-    if (reducedMotion || typeof window.IntersectionObserver !== "function") {
-      revealItems.forEach(function (el) {
-        el.classList.add("is-visible");
-      });
-    } else {
-      const io = new window.IntersectionObserver(
-        function (entries) {
-          entries.forEach(function (entry) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add("is-visible");
-              io.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.12, rootMargin: "0px 0px -24px 0px" }
-      );
-      revealItems.forEach(function (el) {
-        io.observe(el);
-      });
-    }
-  }
+  /* Click-to-copy (Discord row) */
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const val = btn.getAttribute("data-copy");
+      const badge = btn.querySelector(".copy-badge");
+      if (!val) return;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(val).catch(function () {});
+      }
+      if (badge) {
+        badge.textContent = "copied";
+        window.setTimeout(function () {
+          badge.textContent = "";
+        }, 1800);
+      }
+    });
+  });
 
-  /* Scroll progress fallback (when native scroll-driven animation isn't supported) & Back-to-top */
+  /* Scroll progress fallback & back-to-top */
   const toTopBtn = document.querySelector(".totop");
   const supportsScrollTimeline =
     typeof CSS !== "undefined" &&
