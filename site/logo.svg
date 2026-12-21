@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="sonora-bg" x1="48" y1="12" x2="464" y2="500" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FA2D48" />
+      <stop offset="55%" stop-color="#EB223E" />
+      <stop offset="100%" stop-color="#D81B38" />
+    </linearGradient>
+    <linearGradient id="sonora-sheen" x1="256" y1="12" x2="256" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="sonora-edge" x1="256" y1="12" x2="256" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04" />
+    </linearGradient>
+    <clipPath id="sonora-squircle">
+      <rect x="12" y="12" width="488" height="488" rx="114" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#sonora-squircle)">
+    <rect x="12" y="12" width="488" height="488" rx="114" fill="url(#sonora-bg)" />
+    <rect x="12" y="12" width="488" height="488" rx="114" fill="url(#sonora-sheen)" />
+    <rect
+      x="13.5"
+      y="13.5"
+      width="485"
+      height="485"
+      rx="112.5"
+      stroke="url(#sonora-edge)"
+      stroke-width="3"
+    />
+  </g>
+
+  <!-- Single eighth musical note -->
+  <ellipse
+    cx="208"
+    cy="350"
+    rx="62"
+    ry="44"
+    transform="rotate(-23 208 350)"
+    fill="#FFFFFF"
+  />
+  <path
+    d="M 232 342 L 232 134 C 232 114 246 108 264 117 C 302 136 362 166 362 224 C 362 238 348 244 340 230 C 328 200 300 182 278 180 C 270 179 268 186 268 198 L 268 342 Z"
+    fill="#FFFFFF"
+  />
+</svg>

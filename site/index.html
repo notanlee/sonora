@@ -4,95 +4,148 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <script>try{var r=document.documentElement,t=localStorage.getItem('theme');if(t==='light'||t==='dark')r.setAttribute('data-theme',t);if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('js-motion');}}catch(e){}</script>
-  <title>Sonora</title>
-  <meta name="description" content="Open-source Apple Music desktop client for Windows 11 built with Tauri v2, Rust, and React under the MIT License.">
+  <title>Sonora | Native Rust Apple Music Client for Windows 11</title>
+  <meta name="description" content="Open-source Apple Music desktop client for Windows 11 built in Rust with egui, softbuffer, and headless Widevine CDM playback under 80 MiB RAM.">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F4F2">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121211">
-  <link rel="icon" href="logo.png?v=4">
+  <link rel="icon" type="image/svg+xml" href="logo.svg?v=5">
+  <link rel="icon" type="image/png" href="logo.png?v=5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&amp;family=Inter+Tight:wght@600;700;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&amp;family=Inter+Tight:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <div class="progress" aria-hidden="true"></div>
+  <div class="scroll-sentinel" aria-hidden="true"></div>
 
   <header class="site">
     <nav class="bar" aria-label="Main">
       <a class="pill logo" href="./" aria-label="Sonora home">
-        <img src="logo.png?v=4" alt="" width="18" height="18">
+        <img src="logo.png?v=5" alt="" width="20" height="20">
         <span class="txt">Sonora</span>
       </a>
       <span class="grow"></span>
+      <a class="pill hide-sm" href="#highlights">Highlights</a>
       <a class="pill" href="./privacy/">Privacy</a>
       <button class="pill icon" type="button" data-theme-toggle aria-pressed="false" aria-label="Toggle theme">&#9680;</button>
-      <a class="pill solid" href="https://github.com/notanlee/sonora/releases/latest">Download &gt;</a>
+      <a class="pill solid" href="#releases">Releases</a>
     </nav>
   </header>
 
   <div class="page">
     <main id="main" class="main-stack" tabindex="-1">
-      <section class="section t-stagger" aria-labelledby="app-heading">
-        <div class="brand-mark t-stagger-line t-stagger-line--1">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span>Windows 11 &middot; Tauri v2 &middot; MIT</span>
+      <section class="hero t-stagger" aria-labelledby="app-heading">
+        <div class="hero-eyebrow t-stagger-line t-stagger-line--1">
+          <img class="hero-note-mark" src="logo.svg?v=5" alt="Sonora single-note mark" width="18" height="18">
+          <span>Windows 11 &middot; Native Rust v0.2.0 &middot; MIT</span>
         </div>
         <h1 id="app-heading" class="intro-title t-stagger-line t-stagger-line--2">Apple Music, native on Windows 11.</h1>
         <p class="intro-copy t-stagger-line t-stagger-line--3">
-          <strong>Sonora v0.1.1</strong> is an open-source Apple Music desktop client powered by <strong>Rust / Tauri v2</strong>, <strong>React</strong>, and WebView2 <strong>Widevine CDM</strong> playback &mdash; with zero telemetry and zero ads.
+          <strong>Sonora v0.2.0</strong> is an open-source desktop client built in <strong>Rust</strong> with <strong>egui</strong>, <strong>softbuffer</strong>, and headless <strong>Widevine CDM</strong> under 80 MiB RAM.
         </p>
-        <p class="intro-copy t-stagger-line t-stagger-line--4">
-          Includes syllable-synced lyrics in responsive Cinema Mode, looping artist video banners, custom playlists, Discord-style spacing &amp; contrast controls, SMTC media keys, Discord Rich Presence, and built-in GitHub auto-updates.
-        </p>
+        <div class="hero-actions t-stagger-line t-stagger-line--4">
+          <a class="cta-primary" href="https://github.com/notanlee/sonora/releases/latest" target="_blank" rel="noopener noreferrer">
+            <span>Download v0.2.0</span>
+            <span class="cta-badge" aria-hidden="true">&#8599;</span>
+          </a>
+          <a class="cta-secondary" href="https://github.com/notanlee/sonora" target="_blank" rel="noopener noreferrer">
+            Source on GitHub
+          </a>
+        </div>
+
+        <figure class="bezel-shell t-stagger-line t-stagger-line--5">
+          <div class="bezel-core">
+            <img
+              src="preview.png?v=2"
+              width="1240"
+              height="820"
+              alt="Sonora v0.2.0 native Rust Windows 11 application showing Home view, library sidebar, and floating playback bar"
+              loading="eager"
+              decoding="async"
+            >
+          </div>
+          <figcaption class="preview-caption">Native egui + softbuffer interface with Windows 11 Mica vibrancy and live memory diagnostics.</figcaption>
+        </figure>
       </section>
 
-      <section class="section" aria-labelledby="releases-heading">
-        <span id="releases-heading" class="section-label">Releases</span>
+      <section id="highlights" class="section reveal" aria-labelledby="highlights-heading">
+        <h2 id="highlights-heading" class="section-heading">Built for speed and fidelity</h2>
+        <div class="bento-grid">
+          <article class="bento-card bento-card--wide">
+            <div class="bento-meta">Architecture</div>
+            <h3 class="bento-title">Native Rust UI under 80 MiB working-set RAM</h3>
+            <p class="bento-copy">
+              Replaces heavy browser shells with an <strong>egui</strong> and <strong>softbuffer</strong> native renderer, Windows 11 Mica and Acrylic vibrancy, and Apple-style cubic-bezier motion that settles cleanly with zero idle CPU spin.
+            </p>
+            <div class="metric-strip" aria-label="Architecture specs">
+              <span>egui + softbuffer</span>
+              <span>&lt;80 MiB target</span>
+              <span>SQLite local cache</span>
+            </div>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-meta">Audio &amp; DRM</div>
+            <h3 class="bento-title">Headless Widevine CDM &amp; 10-band EQ</h3>
+            <p class="bento-copy">
+              An isolated headless WebView2 worker (<code>sonora-drm</code>) routes streams through a local <code>127.0.0.1</code> proxy, paired with crossfade, Sound Check, Autoplay Infinity Mode, output device routing, and transparent Widevine EME status.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-meta">Visual System</div>
+            <h3 class="bento-title">OKLab theming &amp; WCAG contrast</h3>
+            <p class="bento-copy">
+              Extracts adaptive palettes in OKLab space with WCAG AA/AAA contrast guarantees, High Contrast mode, saturation tuning, native UI zoom (75% to 150%), and 12 to 24px text scaling.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-meta">Motion &amp; Lyrics</div>
+            <h3 class="bento-title">FFmpeg banners &amp; syllable lyrics</h3>
+            <p class="bento-copy">
+              Decodes looping artist and album motion banners via FFmpeg alongside TTML syllable-synced lyrics, LRCLIB fallback, and a distraction-free Cinema Mode.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-meta">Desktop Integration</div>
+            <h3 class="bento-title">Mini-Player, SMTC &amp; Presence</h3>
+            <p class="bento-copy">
+              Includes a floating Mini-Player with lyrics and queue tabs, Windows SMTC media keys, global hotkeys, minimize-to-tray, local Discord Rich Presence IPC, and optional Last.fm scrobbling.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="releases" class="section reveal" aria-labelledby="releases-heading">
+        <h2 id="releases-heading" class="section-heading">Releases &amp; Source</h2>
         <div class="list-group">
-          <a class="release-card primary" href="https://github.com/notanlee/sonora/releases/latest" target="_blank" rel="noopener noreferrer">
-            <span class="release-title">Download v0.1.1 (Windows 11 x64)</span>
-            <span class="release-arrow" aria-hidden="true">Installer &rarr;</span>
+          <a class="release-card primary" href="https://github.com/notanlee/sonora/releases" target="_blank" rel="noopener noreferrer">
+            <div>
+              <span class="release-title">All Windows 11 x64 Releases</span>
+              <span class="release-sub">Manual GitHub Release checks only in Settings. Zero startup auto-checks and zero telemetry.</span>
+            </div>
+            <span class="release-arrow" aria-hidden="true">Releases &rarr;</span>
           </a>
           <a class="release-card" href="https://github.com/notanlee/sonora" target="_blank" rel="noopener noreferrer">
-            <span class="release-title">Source Code (MIT License)</span>
-            <span class="release-arrow" aria-hidden="true">GitHub &rarr;</span>
+            <div>
+              <span class="release-title">Inspect the Rust Workspace (MIT License)</span>
+              <span class="release-sub">Full source for sonora-core, sonora-drm, sonora-platform, sonora-ui, and sonora-app.</span>
+            </div>
+            <span class="release-arrow" aria-hidden="true">Repository &rarr;</span>
           </a>
         </div>
       </section>
 
-      <section class="section" aria-labelledby="specs-heading">
-        <span id="specs-heading" class="section-label">Highlights</span>
-        <div class="list-group">
-          <div class="spec-row">
-            <span class="spec-key">Playback</span>
-            <span class="spec-val">Widevine CDM streaming, zero-desync queue sync, transition fade, Sound Check, 10-band EQ &amp; output routing.</span>
-          </div>
-          <div class="spec-row">
-            <span class="spec-key">Lyrics</span>
-            <span class="spec-val">TTML syllable sweep + LRCLIB fallback, active line scale emphasis, instant top scroll reset &amp; fluid Cinema Mode.</span>
-          </div>
-          <div class="spec-row">
-            <span class="spec-key">Playlists</span>
-            <span class="spec-val">Paginated 100+ track loading, custom covers &amp; ordering, Apple Music cloud sync with local SQLite fallback.</span>
-          </div>
-          <div class="spec-row">
-            <span class="spec-key">Customize</span>
-            <span class="spec-val">Text size (12&ndash;24px), UI density, WebView2 zoom, saturation, high contrast, HDR toggle &amp; Windows Mica vibrancy.</span>
-          </div>
-          <div class="spec-row">
-            <span class="spec-key">Updates</span>
-            <span class="spec-val">Built-in GitHub Releases updater plus redacted Copy Log &amp; Report Bug buttons on error notifications.</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" aria-labelledby="contact-heading">
-        <span id="contact-heading" class="section-label">Links &amp; Contact</span>
-        <div class="list-group">
+      <section id="contact" class="section reveal" aria-labelledby="contact-heading">
+        <h2 id="contact-heading" class="section-heading">Links &amp; Contact</h2>
+        <div class="contact-grid">
           <a class="contact-row" href="https://github.com/notanlee/sonora/issues" target="_blank" rel="noopener noreferrer">
             <span class="contact-channel">Bug Reports</span>
-            <span class="contact-value">github.com/notanlee/sonora/issues</span>
+            <span class="contact-value">notanlee/sonora/issues</span>
           </a>
           <a class="contact-row" href="https://github.com/notanlee" target="_blank" rel="noopener noreferrer">
             <span class="contact-channel">GitHub</span>
@@ -114,17 +167,17 @@
       <nav class="footer-nav" aria-label="Footer">
         <a href="./privacy/">privacy</a>
         <span aria-hidden="true">&middot;</span>
-        <a href="https://github.com/notanlee/sonora">github</a>
+        <a href="https://github.com/notanlee/sonora" target="_blank" rel="noopener noreferrer">github</a>
         <span aria-hidden="true">&middot;</span>
-        <a href="https://github.com/notanlee/sonora/releases">releases</a>
+        <a href="https://github.com/notanlee/sonora/releases" target="_blank" rel="noopener noreferrer">releases</a>
         <span aria-hidden="true">&middot;</span>
-        <a href="https://github.com/notanlee/sonora/blob/main/LICENSE">mit license</a>
+        <a href="https://github.com/notanlee/sonora/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">mit license</a>
       </nav>
       <span>&copy; 2026 An Le</span>
     </footer>
   </div>
 
   <button class="totop" type="button" aria-label="Back to top">&#8593;</button>
-  <script src="site.js?v=3" defer></script>
+  <script src="site.js?v=4" defer></script>
 </body>
 </html>

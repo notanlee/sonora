@@ -272,8 +272,8 @@ describe("R2 & R3 — Sonora Logo, Branding Assets & UI Simplification", () => {
         path.resolve(root, "site", "privacy", "index.html"),
         "utf8"
       ) as string;
-      expect(siteHtml).toContain("logo.png?v=4");
-      expect(privacyHtml).toContain("logo.png?v=4");
+      expect(siteHtml).toContain("logo.png?v=5");
+      expect(privacyHtml).toContain("logo.png?v=5");
 
       const readme = fs.readFileSync(path.resolve(root, "README.md"), "utf8") as string;
       expect(readme).toContain("./site/logo.png");

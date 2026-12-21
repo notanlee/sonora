@@ -76,26 +76,17 @@ export function SonoraLogo({ className, size }: SonoraLogoProps) {
         />
       </g>
 
-      <path
-        d="M 98.4 192.3 A 170 170 0 0 1 197.9 96.3"
-        stroke="#FFFFFF"
-        strokeOpacity="0.86"
-        strokeWidth="32"
-        strokeLinecap="round"
+      <ellipse
+        cx="208"
+        cy="350"
+        rx="62"
+        ry="44"
+        transform="rotate(-23 208 350)"
+        fill="#FFFFFF"
       />
       <path
-        d="M 413.6 319.7 A 170 170 0 0 1 314.1 415.7"
-        stroke="#FFFFFF"
-        strokeOpacity="0.86"
-        strokeWidth="32"
-        strokeLinecap="round"
-      />
-      <path
-        d="M 332 168 C 292 128, 186 138, 186 198 C 186 254, 326 258, 326 314 C 326 374, 220 384, 180 344"
-        stroke="#FFFFFF"
-        strokeWidth="46"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M 232 342 L 232 134 C 232 114 246 108 264 117 C 302 136 362 166 362 224 C 362 238 348 244 340 230 C 328 200 300 182 278 180 C 270 179 268 186 268 198 L 268 342 Z"
+        fill="#FFFFFF"
       />
     </svg>
   );

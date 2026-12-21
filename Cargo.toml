@@ -1,0 +1,50 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/sonora-core",
+    "crates/sonora-drm",
+    "crates/sonora-platform",
+    "crates/sonora-ui",
+    "crates/sonora-app",
+]
+exclude = ["src-tauri"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2021"
+authors = ["Sonora"]
+license = "MIT"
+
+[workspace.dependencies]
+sonora-core = { path = "crates/sonora-core" }
+sonora-drm = { path = "crates/sonora-drm" }
+sonora-platform = { path = "crates/sonora-platform" }
+sonora-ui = { path = "crates/sonora-ui" }
+
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "cookies", "gzip", "brotli", "json"] }
+axum = "0.8"
+tower-http = { version = "0.6", features = ["cors"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+keyring = { version = "3", features = ["windows-native"] }
+quick-xml = "0.37"
+thiserror = "2"
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+base64 = "0.22"
+md5 = "0.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+dirs = "6"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4"] }
+urlencoding = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = "s"
+strip = "symbols"
