@@ -50,31 +50,6 @@
     }
   }
 
-  /* Scroll-triggered section reveal via IntersectionObserver */
-  const revealNodes = document.querySelectorAll(".reveal");
-  if (revealNodes.length > 0) {
-    if (reducedMotion || typeof IntersectionObserver !== "function") {
-      revealNodes.forEach(function (el) {
-        el.classList.add("is-visible");
-      });
-    } else {
-      const revealObserver = new IntersectionObserver(
-        function (entries, observer) {
-          entries.forEach(function (entry) {
-            if (entry.isIntersecting) {
-              entry.target.classList.add("is-visible");
-              observer.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
-      );
-      revealNodes.forEach(function (el) {
-        revealObserver.observe(el);
-      });
-    }
-  }
-
   /* Click-to-copy (Discord row) */
   document.querySelectorAll("[data-copy]").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -93,20 +68,26 @@
     });
   });
 
-  /* Back-to-top visibility via IntersectionObserver sentinel (no scroll listener) */
+  /* Scroll progress fallback & back-to-top */
   const toTopBtn = document.querySelector(".totop");
-  const sentinel = document.querySelector(".scroll-sentinel");
-  if (toTopBtn && sentinel && typeof IntersectionObserver === "function") {
-    const sentinelObserver = new IntersectionObserver(
-      function (entries) {
-        entries.forEach(function (entry) {
-          toTopBtn.classList.toggle("visible", !entry.isIntersecting);
-        });
-      },
-      { threshold: 0 }
-    );
-    sentinelObserver.observe(sentinel);
+  const supportsScrollTimeline =
+    typeof CSS !== "undefined" &&
+    typeof CSS.supports === "function" &&
+    CSS.supports("animation-timeline", "scroll()");
+
+  function onScroll() {
+    if (!supportsScrollTimeline) {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, window.scrollY / maxScroll)) : 0;
+      root.style.setProperty("--scroll-progress", ratio.toFixed(4));
+    }
+    if (toTopBtn) {
+      toTopBtn.classList.toggle("visible", window.scrollY > 280);
+    }
   }
+
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
 
   if (toTopBtn) {
     toTopBtn.addEventListener("click", function () {
